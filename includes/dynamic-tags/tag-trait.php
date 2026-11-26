@@ -53,6 +53,11 @@ trait TagTrait {
 			}
 		}
 
+		// Language URLs may carry the visitor's query string: never return raw shortcode brackets.
+		if ( 'url' === $field ) {
+			$value = cpel_encode_url_brackets( $value );
+		}
+
 		return $value;
 
 	}
