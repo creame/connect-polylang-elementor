@@ -58,6 +58,9 @@ class ConnectPlugins {
 			// All langs for template conditions & global widgets.
 			add_action( 'parse_query', array( $this, 'query_all_languages' ), 1 );
 
+			// Elementor editor term search (categories, tags, etc.).
+			add_filter( 'get_terms_args', array( $this, 'elementor_editor_terms_lang' ), 20, 2 );
+
 			// Empty template conditions on translations.
 			add_filter( 'get_post_metadata', array( $this, 'elementor_conditions_empty_on_translations' ), 10, 3 );
 			add_filter( 'pre_update_option_elementor_pro_theme_builder_conditions', array( $this, 'theme_builder_conditions_remove_empty' ) );
@@ -139,7 +142,10 @@ class ConnectPlugins {
 	}
 
 	/**
-	 * Query all languages if conditions meets
+	 * Adjust Polylang language filtering for Elementor admin queries.
+	 *
+	 * - Theme Builder conditions & global widgets: all languages.
+	 * - Elementor editor searches (posts, templates, loop items): edited document language.
 	 *
 	 *   Note: Needs to be priority 1, since Polylang uses the action parse_query
 	 *         which is fired before 'pre_get_posts'.
@@ -169,7 +175,88 @@ class ConnectPlugins {
 
 		if ( $is_elementor_conditions || $is_global_widget ) {
 			$query->set( 'lang', '' );
+			return;
 		}
+
+		$lang = cpel_get_elementor_editor_language();
+
+		if ( ! $lang || ! $this->should_filter_elementor_editor_post_query( $query ) ) {
+			return;
+		}
+
+		$query->set( 'lang', $lang );
+
+	}
+
+	/**
+	 * Whether a WP_Query in the Elementor editor should use the edited document's language.
+	 *
+	 * @since 2.5.6
+	 *
+	 * @param \WP_Query $query Current query.
+	 * @return bool
+	 */
+	private function should_filter_elementor_editor_post_query( $query ) {
+
+		// Do not restrict when loading already-selected or specific posts.
+		foreach ( array( 'post__in', 'p', 'page_id', 'name', 'pagename', 'attachment_id' ) as $var ) {
+			if ( ! empty( $query->query_vars[ $var ] ) ) {
+				return false;
+			}
+		}
+
+		$post_type = $query->get( 'post_type' );
+
+		if ( empty( $post_type ) ) {
+			return false;
+		}
+
+		foreach ( (array) $post_type as $type ) {
+			if ( 'any' === $type || pll_is_translated_post_type( $type ) ) {
+				return true;
+			}
+		}
+
+		return false;
+
+	}
+
+	/**
+	 * Filter taxonomy term searches in the Elementor editor by the edited document's language.
+	 *
+	 * @since 2.5.6
+	 *
+	 * @param array        $args       WP_Term_Query arguments.
+	 * @param string|array $taxonomies Queried taxonomies.
+	 * @return array
+	 */
+	public function elementor_editor_terms_lang( $args, $taxonomies ) {
+
+		if ( ! empty( $args['object_ids'] ) ) {
+			return $args;
+		}
+
+		// Do not restrict when loading already-selected term IDs.
+		if ( empty( $args['search'] ) && empty( $args['name__like'] ) ) {
+			if ( ! empty( $args['include'] ) || ! empty( $args['exclude'] ) || ! empty( $args['term_taxonomy_id'] ) ) {
+				return $args;
+			}
+		}
+
+		$lang = cpel_get_elementor_editor_language();
+
+		if ( ! $lang ) {
+			return $args;
+		}
+
+		foreach ( (array) $taxonomies as $taxonomy ) {
+			if ( pll_is_translated_taxonomy( $taxonomy ) ) {
+				$args['lang'] = $lang;
+				break;
+			}
+		}
+
+		return $args;
 
 	}
 
@@ -364,19 +451,25 @@ class ConnectPlugins {
 	 */
 	public function condition_sub_id_translation( $sub_id, $parsed_condition ) {
 
-		if ( $sub_id && cpel_is_translation( $this->template_id ) ) {
-
-			if ( in_array( $parsed_condition['sub_name'], get_post_types(), true ) ) {
-
-				$sub_id = pll_get_post( $sub_id ) ?: $sub_id; //phpcs:ignore WordPress.PHP.DisallowShortTernary
-
-			} else {
-
-				$sub_id = pll_get_term( $sub_id ) ?: $sub_id; //phpcs:ignore WordPress.PHP.DisallowShortTernary
-
-			}
+		if ( ! $sub_id || ! cpel_is_translation( $this->template_id ) || empty( $parsed_condition['sub_name'] ) ) {
+			return $sub_id;
 		}
 
+		$sub_name = $parsed_condition['sub_name'];
+
+		// Singular post types (post, page, CPT) and child_of/any_child_of conditions use post IDs.
+		if ( post_type_exists( $sub_name ) || in_array( $sub_name, array( 'child_of', 'any_child_of' ), true ) ) {
+			return pll_get_post( $sub_id ) ?: $sub_id; //phpcs:ignore WordPress.PHP.DisallowShortTernary
+		}
+
+		// Taxonomy archives ({tax}) and singular in_{tax}, in_{tax}_children, child_of_{tax} conditions use term IDs.
+		$taxonomy = preg_replace( array( '/^(in_|child_of_)/', '/_children$/' ), '', $sub_name );
+
+		if ( taxonomy_exists( $sub_name ) || taxonomy_exists( $taxonomy ) ) {
+			return pll_get_term( $sub_id ) ?: $sub_id; //phpcs:ignore WordPress.PHP.DisallowShortTernary
+		}
+
+		// Other conditions (authors, etc.) don't need translation.
 		return $sub_id;
 
 	}
@@ -463,7 +556,7 @@ class ConnectPlugins {
 			$instances     = $theme_builder->get_conditions_manager()->get_document_instances( $default_post );
 
 			if ( empty( $instances ) ) {
-				$instances = array( 'none' => esc_html__( 'None', 'connect-polylang-elementor' ) );
+				$instances = array( 'none' => esc_html__( 'None', 'elementor-pro' ) ); // phpcs:ignore WordPress.WP.I18n
 			}
 
 			echo '<span style="opacity:.4">' . esc_html( implode( ', ', $instances ) ) . '</span><div class="hidden" aria-hidden="true">';
@@ -691,8 +784,8 @@ class ConnectPlugins {
 						'name'  => "cpel-{$language->slug}",
 						'icon'  => 'eicon-plus',
 						'title' => $use_emojis
-							? sprintf( __( 'Add a translation — %s', 'connect-polylang-elementor' ), cpel_flag_emoji( $language->flag_code ) )
-							: sprintf( __( 'Add a translation in %s', 'connect-polylang-elementor' ), $language->name ),
+							? sprintf( __( 'Add a translation — %s', 'connect-polylang-elementor' ), cpel_flag_emoji( $language->flag_code ) ) // phpcs:ignore WordPress.WP.I18n
+							: sprintf( __( 'Add a translation in %s', 'polylang' ), $language->name ), // phpcs:ignore WordPress.WP.I18n
 						'type'  => 'link',
 						'link'  => $link,
 					);
@@ -701,7 +794,7 @@ class ConnectPlugins {
 
 			$group = array(
 				'name'  => 'cpel',
-				'title' => __( 'Languages', 'connect-polylang-elementor' ),
+				'title' => __( 'Languages', 'polylang' ), // phpcs:ignore WordPress.WP.I18n
 				'items' => $items,
 			);
 
@@ -829,13 +922,13 @@ class ConnectPlugins {
 			$instances     = $theme_builder->get_conditions_manager()->get_document_instances( $default_post );
 
 			if ( empty( $instances ) ) {
-				$instances = array( 'no_instances' => esc_html__( 'No instances', 'connect-polylang-elementor' ) );
+				$instances = array( 'no_instances' => esc_html__( 'No instances', 'elementor-pro' ) ); // phpcs:ignore WordPress.WP.I18n
 				$is_active = false;
 			} else {
 				$is_active = 'publish' === $data['status'];
 			}
 
-			$data['instances'] = array( 'cpel' => sprintf( esc_html__( '(from %s)', 'connect-polylang-elementor' ), strtoupper( $language ) ) ) + $instances;
+			$data['instances'] = array( 'cpel' => sprintf( esc_html__( '(from %s)', 'connect-polylang-elementor' ), strtoupper( $language ) ) ) + $instances; // phpcs:ignore WordPress.WP.I18n
 			$data['isActive']  = $is_active;
 		}
 
@@ -922,7 +1015,7 @@ class ConnectPlugins {
 		$document->start_controls_section(
 			'cpel_language_section',
 			array(
-				'label' => esc_html__( 'Languages', 'connect-polylang-elementor' ),
+				'label' => esc_html__( 'Languages', 'polylang' ), // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
 				'tab'   => \Elementor\Controls_Manager::TAB_SETTINGS,
 			)
 		);
@@ -971,7 +1064,7 @@ class ConnectPlugins {
 				$lang_parts['class'] .= ' add-new';
 				$lang_parts['icon']   = '<i class="eicon-plus"></i>';
 				$lang_parts['href']   = $create_link;
-				$lang_parts['text']   = '<span class="text">' . sprintf( esc_html__( 'Add a translation in %s', 'connect-polylang-elementor' ), strtolower( esc_html( $language->name ) ) ) . '</span>';
+				$lang_parts['text']   = '<span class="text">' . sprintf( esc_html__( 'Add a translation in %s', 'polylang' ), strtolower( esc_html( $language->name ) ) ) . '</span>';  // phpcs:ignore WordPress.WP.I18n
 			}
 
 			$raw_html .= sprintf(

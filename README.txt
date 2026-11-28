@@ -3,9 +3,9 @@ Contributors: creapuntome, pacotole, daveshine, narinder-singh, p4fbradjohnson
 Donate link: https://github.com/sponsors/creame
 Tags: elementor, polylang, multilingual, language switcher, dynamic tags
 Requires at least: 5.4
-Tested up to: 6.9
+Tested up to: 7.1
 Requires PHP: 5.6
-Stable tag: 2.5.5
+Stable tag: 2.6.0
 License: GPL-2.0-or-later
 License URI: https://opensource.org/licenses/GPL-2.0
 
@@ -14,6 +14,8 @@ Connect Polylang with Elementor: translated templates, language switcher widget,
 == Description ==
 
 Connect Polylang multilingual plugin with Elementor Page Builder: **Translate your Elementor templates** and show them in the correct language, native customizable **Language Switcher Elementor widget**, **Visibility Conditions** of widgets and **Dynamic Tags** by language and much more…
+
+https://www.youtube.com/watch?v=7DUh-bggJBs&feature=youtu.be
 
 ### What the Plugin Does
 
@@ -30,8 +32,6 @@ A native Elementor Widget to easily build a nice and fully customizable language
 * Show or hide flags, language name, language code.
 * Vertical list, Horizontal list or **styled dropdown**.
 * **SVG scalable flags**.
-
-https://www.youtube.com/watch?v=7DUh-bggJBs&feature=youtu.be
 
 
 #### 👁️ Language Visibility Conditions
@@ -61,8 +61,12 @@ From Elementor Finder you can access to Polylang settings pages and go the site 
 * Other integration fixes.
 
 
-[AI-powered translation for Polylang](https://coolplugins.net/product/autopoly-ai-translation-for-polylang/?ref=creame&utm_source=cpel_plugin&utm_medium=readme&utm_campaign=get_pro&utm_content=bottom_link) — AutoPoly instantly translates your Elementor, Gutenberg, and ACF content in one click while keeping your design exactly the same. [Check it now (affiliated link)](https://coolplugins.net/product/autopoly-ai-translation-for-polylang/?ref=creame&utm_source=cpel_plugin&utm_medium=readme&utm_campaign=get_pro&utm_content=bottom_link)
+### 🚀 AI-Powered Auto Translation for Polylang (AutoPoly)
 
+Translate your pages and posts in **one click** using **[AutoPoly](https://coolplugins.net/product/autopoly-ai-translation-for-polylang/?ref=creame&utm_source=cpel_plugin&utm_medium=readme&utm_campaign=get_pro&utm_content=bottom_link)**  and save hours of manual work.
+[AutoPoly](https://coolplugins.net/product/autopoly-ai-translation-for-polylang/?ref=creame&utm_source=cpel_plugin&utm_medium=readme&utm_campaign=get_pro&utm_content=bottom_link) is an **AI-powered translation addon for Polylang**. It instantly translates content built with **Elementor, Gutenberg, and ACF**, while keeping your layout and design exactly the same.
+
+**[Try AutoPoly](https://coolplugins.net/product/autopoly-ai-translation-for-polylang/?ref=creame&utm_source=cpel_plugin&utm_medium=readme&utm_campaign=get_pro&utm_content=bottom_link)**
 
 ### How to use
 You can manage translated templates in two ways:
@@ -114,13 +118,13 @@ The following code/classes are licensed under the GPL.
 Please, send your suggestions and feedback - Thank you for using or trying out this plugin!
 
 
-
 == Installation ==
 
 = Minimum Requirements =
 
 * WordPress version 4.7 or higher
 * [Elementor](https://wordpress.org/plugins/elementor/) and [Polylang](https://wordpress.org/plugins/polylang/) plugins - free versions from WordPress.org Plugin Directory
+* or [Polylang Pro](https://polylang.pro/downloads/polylang-pro/) 3.8.8 or higher
 * **Recommended:** [**Elementor Pro**](https://be.elementor.com/visit/?bta=61741&brand=elementor&utm_campaign=wporg) *(affiliate link)* which is needed for Theme Building possibilities (header, footer, 404, archive templates, etc.) and Dynamic Tags.
 
 = Installation =
@@ -170,6 +174,8 @@ Polylang Pro is not required.
 
 All features of "Connect Polylang for Elementor" work with both, *Polylang* and *Polylang Pro*.
 
+If you use *Polylang Pro*, version **3.8.8 or later** is required. Older versions are not recognized by WordPress as the required *Polylang* plugin, so this plugin can't be installed or activated.
+
 
 = Are custom flags supported? =
 In general, [custom flags](https://polylang.pro/doc/can-i-use-my-own-flags-for-the-language-switcher/) are supported in the Polylang Switcher Elementor widget and in the Dynamic Tag (Current Language Flag).
@@ -193,7 +199,7 @@ There are quite a few:
 
 
 = How can I translate Polylang pages automatically? =
-Use [AutoPoly ](https://coolplugins.net/product/autopoly-ai-translation-for-polylang/?ref=creame&utm_source=cpel_plugin&utm_medium=readme&utm_campaign=get_pro&utm_content=bottom_link) to auto-translate your Elementor and Gutenberg pages with AI in one click. [Check it now (affiliated link)](https://coolplugins.net/product/autopoly-ai-translation-for-polylang/?ref=creame&utm_source=cpel_plugin&utm_medium=readme&utm_campaign=get_pro&utm_content=bottom_link)
+Use [AutoPoly ](https://coolplugins.net/product/autopoly-ai-translation-for-polylang/?ref=creame&utm_source=cpel_plugin&utm_medium=readme&utm_campaign=get_pro&utm_content=bottom_link) to auto-translate your Elementor and Gutenberg pages with AI in one click. [Check it now](https://coolplugins.net/product/autopoly-ai-translation-for-polylang/?ref=creame&utm_source=cpel_plugin&utm_medium=readme&utm_campaign=get_pro&utm_content=bottom_link)
 
 = Where do I report security bugs found in this plugin? =
 Please report security bugs found in the source code of the undefined plugin through the [Patchstack Vulnerability Disclosure  Program](https://patchstack.com/database/vdp/ad44f834-19c4-470b-860f-d19657e7902a). The Patchstack team will assist you with verification, CVE assignment, and notify the developers of this plugin.
@@ -204,6 +210,21 @@ Please report security bugs found in the source code of the undefined plugin thr
 3. Preview how the Polylang–Elementor language switcher looks on the frontend.
 
 == Changelog ==
+
+= 2.6.0 =
+* **Added:** New dashboard section with a **Getting Started** page to help users set up the plugin quickly.
+* **Added:** **Floating language switcher designer** to customize the language switcher visually, without coding.
+* **Added:** "Switcher name" control (aria-label) in the Language Switcher widget.
+* **Added:** AutoPoly promotional admin notice.
+* **Fixed:** URL handling in the Language Switcher to prevent unintended shortcode execution.
+* **Fixed:** Elementor editor search ignoring the active language (templates, posts and terms). Reported by @aidezmoi.
+* **Fixed:** Template conditions translation for "Child of" / "Any child of" pages.
+* **Fixed:** Missing icon in Language Switcher dropdown.
+* **Improved:** Language switcher accessibility.
+* **Improved:** Overall onboarding experience for first-time users.
+* **Improved:** Language switcher design and placement for better usability.
+* **Improved:** Assets loaded conditionally.
+* **Compatibility:** WordPress 7.1, Elementor 4.4.2 and Polylang 3.9.2.
 
 = 2.5.5 =
 * Tweaks: Enhanced editor language switcher control

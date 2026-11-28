@@ -33,7 +33,7 @@ class LanguageFlag extends Data_Tag {
 		$this->add_control(
 			'language',
 			array(
-				'label'   => __( 'Language', 'connect-polylang-elementor' ),
+				'label'   => __( 'Language', 'polylang' ), // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
 				'type'    => Controls_Manager::SELECT,
 				'options' => $options,
 				'default' => 'current',

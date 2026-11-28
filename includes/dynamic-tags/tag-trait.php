@@ -21,7 +21,7 @@ trait TagTrait {
 		$this->add_control(
 			'language',
 			array(
-				'label'   => __( 'Language', 'connect-polylang-elementor' ),
+				'label'   => __( 'Language', 'polylang' ), // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
 				'type'    => Controls_Manager::SELECT,
 				'options' => $options,
 				'default' => 'current',
@@ -51,6 +51,11 @@ trait TagTrait {
 			} elseif ( isset( $languages[ $language ] ) && isset( $languages[ $language ][ $field ] ) ) {
 				$value = $languages[ $language ][ $field ];
 			}
+		}
+
+		// Language URLs may carry the visitor's query string: never return raw shortcode brackets.
+		if ( 'url' === $field ) {
+			$value = cpel_encode_url_brackets( $value );
 		}
 
 		return $value;

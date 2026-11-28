@@ -52,7 +52,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 	 */
 	public function get_title() {
 
-		return __( 'Language switcher', 'connect-polylang-elementor' );
+		return __( 'Language switcher', 'polylang' ); // phpcs:ignore WordPress.WP.I18n
 
 	}
 
@@ -165,17 +165,26 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		/** Content: Layout etc. */
 		$this->start_controls_section(
 			'section_content',
-			array( 'label' => __( 'Content', 'connect-polylang-elementor' ) )
+			array( 'label' => __( 'Content', 'elementor' ) ) // phpcs:ignore WordPress.WP.I18n
+		);
+
+		$this->add_control(
+			'switcher_name',
+			array(
+				'label' => esc_html__( 'Switcher name', 'connect-polylang-elementor' ),
+				'type' => Controls_Manager::TEXT,
+				'default' => esc_html__( 'Language switcher', 'connect-polylang-elementor' ),
+			)
 		);
 
 		$this->add_control(
 			'layout',
 			array(
-				'label'        => __( 'Layout', 'connect-polylang-elementor' ),
+				'label'        => __( 'Layout', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 				'type'         => Controls_Manager::SELECT,
 				'options'      => array(
-					'horizontal' => __( 'Horizontal', 'connect-polylang-elementor' ),
-					'vertical'   => __( 'Vertical', 'connect-polylang-elementor' ),
+					'horizontal' => __( 'Horizontal', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
+					'vertical'   => __( 'Vertical', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 					'dropdown'   => __( 'Dropdown', 'connect-polylang-elementor' ),
 				),
 				'default'      => 'horizontal',
@@ -187,23 +196,23 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_control(
 			'align_items',
 			array(
-				'label'        => __( 'Alignment', 'connect-polylang-elementor' ),
+				'label'        => __( 'Alignment', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 				'type'         => Controls_Manager::CHOOSE,
 				'options'      => array(
 					'left'    => array(
-						'title' => __( 'Left', 'connect-polylang-elementor' ),
+						'title' => __( 'Left', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 						'icon'  => 'eicon-h-align-left',
 					),
 					'center'  => array(
-						'title' => __( 'Center', 'connect-polylang-elementor' ),
+						'title' => __( 'Center', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 						'icon'  => 'eicon-h-align-center',
 					),
 					'right'   => array(
-						'title' => __( 'Right', 'connect-polylang-elementor' ),
+						'title' => __( 'Right', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 						'icon'  => 'eicon-h-align-right',
 					),
 					'justify' => array(
-						'title' => __( 'Stretch', 'connect-polylang-elementor' ),
+						'title' => __( 'Stretch', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 						'icon'  => 'eicon-h-align-stretch',
 					),
 				),
@@ -214,7 +223,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_control(
 			'hide_current',
 			array(
-				'label'        => __( 'Hides the current language', 'connect-polylang-elementor' ),
+				'label'        => __( 'Hides the current language', 'polylang' ), // phpcs:ignore WordPress.WP.I18n
 				'type'         => Controls_Manager::SWITCHER,
 				'return_value' => 'yes',
 				'default'      => '',
@@ -225,7 +234,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_control(
 			'hide_missing',
 			array(
-				'label'        => __( 'Hides languages with no translation', 'connect-polylang-elementor' ),
+				'label'        => __( 'Hides languages with no translation', 'polylang' ), // phpcs:ignore WordPress.WP.I18n
 				'type'         => Controls_Manager::SWITCHER,
 				'return_value' => 'yes',
 				'default'      => '',
@@ -235,7 +244,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_control(
 			'show_country_flag',
 			array(
-				'label'        => __( 'Displays flags', 'connect-polylang-elementor' ),
+				'label'        => __( 'Displays flags', 'polylang' ), // phpcs:ignore WordPress.WP.I18n
 				'type'         => Controls_Manager::SWITCHER,
 				'return_value' => 'yes',
 				'default'      => 'yes',
@@ -245,7 +254,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_control(
 			'show_language_name',
 			array(
-				'label'        => __( 'Displays language names', 'connect-polylang-elementor' ),
+				'label'        => __( 'Displays language names', 'polylang' ), // phpcs:ignore WordPress.WP.I18n
 				'type'         => Controls_Manager::SWITCHER,
 				'return_value' => 'yes',
 				'default'      => 'yes',
@@ -277,7 +286,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 
 		$this->start_controls_tab(
 			'tab_menu_item_normal',
-			array( 'label' => __( 'Normal', 'connect-polylang-elementor' ) )
+			array( 'label' => __( 'Normal', 'elementor' ) ) // phpcs:ignore WordPress.WP.I18n
 		);
 
 		$this->add_group_control(
@@ -292,7 +301,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_control(
 			'color_menu_item',
 			array(
-				'label'     => __( 'Text Color', 'connect-polylang-elementor' ),
+				'label'     => __( 'Text Color', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 				'type'      => Controls_Manager::COLOR,
 				'global'    => array( 'default' => Global_Colors::COLOR_TEXT ),
 				'default'   => '',
@@ -306,7 +315,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_control(
 			'bg_dropdown_item',
 			array(
-				'label'     => __( 'Background Color', 'connect-polylang-elementor' ),
+				'label'     => __( 'Background Color', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 				'type'      => Controls_Manager::COLOR,
 				'default'   => '#FFFFFF',
 				'selectors' => array(
@@ -320,7 +329,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 
 		$this->start_controls_tab(
 			'tab_menu_item_hover',
-			array( 'label' => __( 'Hover', 'connect-polylang-elementor' ) )
+			array( 'label' => __( 'Hover', '__elementor' ) ) // phpcs:ignore WordPress.WP.I18n
 		);
 
 		$this->add_group_control(
@@ -335,7 +344,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_control(
 			'color_menu_item_hover',
 			array(
-				'label'     => __( 'Text Color', 'connect-polylang-elementor' ),
+				'label'     => __( 'Text Color', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 				'type'      => Controls_Manager::COLOR,
 				'global'    => array( 'default' => Global_Colors::COLOR_ACCENT ),
 				'selectors' => array(
@@ -347,7 +356,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_control(
 			'bg_dropdown_hover',
 			array(
-				'label'     => __( 'Background Color', 'connect-polylang-elementor' ),
+				'label'     => __( 'Background Color', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 				'type'      => Controls_Manager::COLOR,
 				'default'   => '#D9D9D9',
 				'selectors' => array(
@@ -362,7 +371,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->start_controls_tab(
 			'tab_menu_item_active',
 			array(
-				'label'     => __( 'Active', 'connect-polylang-elementor' ),
+				'label'     => __( 'Active', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 				'condition' => array(
 					'hide_current!' => 'yes',
 					'layout!'       => 'dropdown',
@@ -382,7 +391,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_control(
 			'color_menu_item_active',
 			array(
-				'label'     => __( 'Text Color', 'connect-polylang-elementor' ),
+				'label'     => __( 'Text Color', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 				'type'      => Controls_Manager::COLOR,
 				'default'   => '',
 				'selectors' => array( '{{WRAPPER}} .cpel-switcher__lang--active a' => 'color: {{VALUE}}' ),
@@ -425,7 +434,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_responsive_control(
 			'menu_space_between',
 			array(
-				'label'     => __( 'Space Between', 'connect-polylang-elementor' ),
+				'label'     => __( 'Space Between', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 				'type'      => Controls_Manager::SLIDER,
 				'range'     => array(
 					'px' => array( 'max' => 100 ),
@@ -474,11 +483,11 @@ class PolylangLanguageSwitcher extends Widget_Base {
 				'type'         => Controls_Manager::CHOOSE,
 				'options'      => array(
 					'down' => array(
-						'title' => __( 'Down', 'connect-polylang-elementor' ),
+						'title' => __( 'Down', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 						'icon'  => 'eicon-arrow-down',
 					),
 					'up'   => array(
-						'title' => __( 'Up', 'connect-polylang-elementor' ),
+						'title' => __( 'Up', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 						'icon'  => 'eicon-arrow-up',
 					),
 				),
@@ -490,7 +499,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_control(
 			'dropdown_icon',
 			array(
-				'label'                  => __( 'Icon', 'connect-polylang-elementor' ),
+				'label'                  => __( 'Icon', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 				'type'                   => Controls_Manager::ICONS,
 				'fa4compatibility'       => 'icon',
 				'recommended'            => array(
@@ -514,7 +523,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_control(
 			'dropdown_icon_indent',
 			array(
-				'label'     => __( 'Icon Spacing', 'connect-polylang-elementor' ),
+				'label'     => __( 'Icon Spacing', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 				'type'      => Controls_Manager::SLIDER,
 				'range'     => array(
 					'px' => array( 'max' => 50 ),
@@ -536,7 +545,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->start_controls_section(
 			'country_flag_section',
 			array(
-				'label'     => __( 'Flag', 'connect-polylang-elementor' ),
+				'label'     => __( 'Flag', 'polylang' ), // phpcs:ignore WordPress.WP.I18n
 				'tab'       => Controls_Manager::TAB_STYLE,
 				'condition' => array( 'show_country_flag' => 'yes' ),
 			)
@@ -555,7 +564,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_control(
 			'aspect_ratio_flag',
 			array(
-				'label'        => __( 'Aspect Ratio', 'connect-polylang-elementor' ),
+				'label'        => __( 'Aspect Ratio', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 				'type'         => Controls_Manager::SELECT,
 				'options'      => array(
 					'43' => '4:3',
@@ -570,7 +579,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_responsive_control(
 			'size_flag',
 			array(
-				'label'     => __( 'Size', 'connect-polylang-elementor' ),
+				'label'     => __( 'Size', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 				'type'      => Controls_Manager::SLIDER,
 				'range'     => array(
 					'px' => array( 'min' => 16 ),
@@ -587,7 +596,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_responsive_control(
 			'border_radius_flag',
 			array(
-				'label'      => __( 'Border Radius', 'connect-polylang-elementor' ),
+				'label'      => __( 'Border Radius', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 				'type'       => Controls_Manager::SLIDER,
 				'size_units' => array( 'px', '%' ),
 				'range'      => array(
@@ -617,7 +626,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_responsive_control(
 			'text_indent_language_name',
 			array(
-				'label'     => __( 'Text Indent', 'connect-polylang-elementor' ),
+				'label'     => __( 'Text Indent', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 				'type'      => Controls_Manager::SLIDER,
 				'range'     => array(
 					'px' => array( 'max' => 50 ),
@@ -647,7 +656,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_control(
 			'uppercase_language_code',
 			array(
-				'label'        => _x( 'Uppercase', 'Typography Control', 'connect-polylang-elementor' ),
+				'label'        => _x( 'Uppercase', 'Typography Control', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 				'type'         => Controls_Manager::SWITCHER,
 				'return_value' => 'yes',
 				'default'      => 'yes',
@@ -657,7 +666,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_responsive_control(
 			'text_indent_language_code',
 			array(
-				'label'     => __( 'Text Indent', 'connect-polylang-elementor' ),
+				'label'     => __( 'Text Indent', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 				'type'      => Controls_Manager::SLIDER,
 				'range'     => array(
 					'px' => array( 'max' => 50 ),
@@ -672,7 +681,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_control(
 			'before_language_code',
 			array(
-				'label' => __( 'Before', 'connect-polylang-elementor' ),
+				'label' => __( 'Before', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 				'type'  => Controls_Manager::TEXT,
 			)
 		);
@@ -680,7 +689,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_control(
 			'after_language_code',
 			array(
-				'label' => __( 'After', 'connect-polylang-elementor' ),
+				'label' => __( 'After', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 				'type'  => Controls_Manager::TEXT,
 			)
 		);
@@ -688,6 +697,46 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->end_controls_section();
 
 	}
+
+	/**
+ * Get SVG icon based on icon type
+ *
+ * @param string $icon_name The icon identifier
+ * @return string SVG icon HTML
+ */
+private function get_svg_icon( $icon_name ) {
+    
+    $svg = '';
+    
+    switch ( $icon_name ) {
+        case 'caret-down':
+        case 'fas fa-caret-down':
+            $svg = '<svg class="cpel-switcher__icon" width="10" height="6" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M5 6L0.669873 0.75L9.33013 0.75L5 6Z" fill="currentColor"/></svg>';
+            break;
+            
+        case 'chevron-down':
+        case 'fas fa-chevron-down':
+            $svg = '<svg class="cpel-switcher__icon" width="12" height="8" viewBox="0 0 12 8" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M1 1L6 6L11 1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+            break;
+            
+        case 'angle-down':
+        case 'fas fa-angle-down':
+            $svg = '<svg class="cpel-switcher__icon" width="10" height="6" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M1 1L5 5L9 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+            break;
+            
+        case 'plus':
+        case 'fas fa-plus':
+            $svg = '<svg class="cpel-switcher__icon" width="10" height="10" viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M5 1V9M1 5H9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+            break;
+            
+        default:
+            // Default caret down
+            $svg = '<svg class="cpel-switcher__icon" width="10" height="6" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M5 6L0.669873 0.75L9.33013 0.75L5 6Z" fill="currentColor"/></svg>';
+            break;
+    }
+    
+    return $svg;
+}
 
 
 	/**
@@ -713,6 +762,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 			array(
 				'nav'  => array(
 					'class' => 'cpel-switcher__nav',
+					'aria-label' => esc_attr( $settings['switcher_name'] ?? '' ),
 				),
 				'icon' => array(
 					'class'       => array(
@@ -792,7 +842,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 				$lang_links[ strtolower( $lang_code ) ] = sprintf(
 					'<a lang="%1$s" hreflang="%1$s" href="%2$s">%3$s%4$s%5$s</a>',
 					esc_attr( $language['locale'] ),
-					esc_url( $language['url'] ),
+					cpel_esc_language_url( $language['url'] ),
 					$language_flag,
 					$settings['show_language_name'] ? '<span class="cpel-switcher__name">' . esc_html( $language['name'] ) . '</span>' : '',
 					$settings['show_language_code'] ? '<span class="cpel-switcher__code">' . esc_html( $language_code ) . '</span>' : ''
@@ -809,8 +859,9 @@ class PolylangLanguageSwitcher extends Widget_Base {
 				unset( $lang_links[ $lang_code ] );
 
 				if ( ! empty( $settings['dropdown_icon']['value'] ) && count( $lang_links ) ) {
-					$lang_link = str_replace( '</a>', '<i ' . $this->get_render_attribute_string( 'icon' ) . '></i></a>', $lang_link );
-				}
+				$icon_svg = $this->get_svg_icon( $settings['dropdown_icon']['value'] );
+				$lang_link = str_replace( '</a>', $icon_svg . '</a>', $lang_link );
+}
 
 				$output .= '<div class="cpel-switcher__toggle cpel-switcher__lang" onclick="this.classList.toggle(\'cpel-switcher__toggle--on\')">' . $lang_link . '</div>';
 			}
@@ -828,6 +879,9 @@ class PolylangLanguageSwitcher extends Widget_Base {
 			}
 
 			$output .= '</nav>';
+
+			// Neutralise shortcode brackets so a later do_shortcode() pass cannot run visitor input.
+			$output = str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), $output );
 
 			echo $output; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 

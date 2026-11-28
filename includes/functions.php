@@ -114,6 +114,43 @@ function cpel_is_elementor_editor() {
 }
 
 /**
+ * Post ID of the document open in the Elementor editor (page load or AJAX).
+ *
+ * @since 2.5.6
+ *
+ * @return int Post ID, or 0 if not in the Elementor editor context.
+ */
+function cpel_get_elementor_editor_post_id() {
+
+	if ( cpel_is_elementor_editor() ) {
+		return absint( $_GET['post'] );
+	}
+
+	if ( wp_doing_ajax() && isset( $_REQUEST['action'], $_REQUEST['editor_post_id'] )
+		&& 'elementor_ajax' === sanitize_key( wp_unslash( $_REQUEST['action'] ) ) ) {
+		return absint( $_REQUEST['editor_post_id'] );
+	}
+
+	return 0;
+
+}
+
+/**
+ * Polylang language slug for the document open in the Elementor editor.
+ *
+ * @since 2.5.6
+ *
+ * @return string Language slug, or empty string if unknown.
+ */
+function cpel_get_elementor_editor_language() {
+
+	$post_id = cpel_get_elementor_editor_post_id();
+
+	return $post_id ? (string) pll_get_post_language( $post_id ) : '';
+
+}
+
+/**
  * Is post a translation in secondary language
  *
  * @since  2.0.0
@@ -141,6 +178,39 @@ function cpel_is_translation( $post_id = null ) {
 function cpel_flag_code( $flag_url ) {
 
 	return preg_match( '/polylang\/flags\/(\w+).(?:jpg|png|svg)$/i', $flag_url, $matchs ) ? $matchs[1] : false;
+
+}
+
+/**
+ * Percent-encode square brackets in a URL.
+ *
+ * Language URLs can carry the visitor's own query string. esc_url() keeps
+ * "[" and "]" when the query holds a second copy of the site origin, and
+ * do_shortcode() (the_content, priority 11) then runs any shortcode found
+ * in the printed link. Percent-encoding the brackets stops that match.
+ *
+ * @since 2.5.6
+ *
+ * @param  string $url URL.
+ * @return string URL without raw square brackets.
+ */
+function cpel_encode_url_brackets( $url ) {
+
+	return str_replace( array( '[', ']' ), array( '%5B', '%5D' ), (string) $url );
+
+}
+
+/**
+ * Escape a language URL for output inside post content.
+ *
+ * @since 2.5.6
+ *
+ * @param  string $url Language URL.
+ * @return string Escaped URL safe to print in an href attribute.
+ */
+function cpel_esc_language_url( $url ) {
+
+	return cpel_encode_url_brackets( esc_url( (string) $url ) );
 
 }
 
