@@ -289,22 +289,7 @@ class CPEL_Floating_Lang_Switcher_Frontend
      */
     private function get_plugin_flag_url( $polylang_flag_url )
     {
-        if (empty($polylang_flag_url) ) {
-            return '';
-        }
-        
-        // Extract country code from flag URL (e.g., "us.png" -> "us")
-        $flag_basename = basename($polylang_flag_url);
-        $country_code = pathinfo($flag_basename, PATHINFO_FILENAME);
-        
-        if ($country_code ) {
-            // Return plugin's SVG flag URL
-            $plugin_url = CPEL_Helpers::get_plugin_url();
-            return $plugin_url . 'assets/flags/' . esc_attr($country_code) . '.svg';
-        }
-        
-        // Fallback to original Polylang flag if conversion fails
-        return $polylang_flag_url;
+        return CPEL_Helpers::get_plugin_flag_url($polylang_flag_url);
     }
     
     /**

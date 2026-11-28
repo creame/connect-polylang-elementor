@@ -810,29 +810,44 @@ private function get_svg_icon( $icon_name ) {
 				// Language flag.
 				$language_flag = '';
 				if ( $settings['show_country_flag'] ) {
-					$flag_code = cpel_flag_code( $language['flag'] );
-					$flag_svg  = $flag_code ? cpel_flag_svg( $flag_code ) : false;
+					$flag_code        = cpel_flag_code( $language['flag'] );
+					$flag_information = false;
 
-					if ( 'yes' === $settings['svg_flag'] && $flag_svg ) {
+					if ( $flag_code ) {
+						$flag_information = method_exists( '\PLL_Language', 'get_flag_information' ) ? \PLL_Language::get_flag_information( $flag_code ) : \PLL_Language::get_flag_informations( $flag_code );
+					}
+
+					// Scalable flags: Polylang 3.9+ SVG flags or CPEL SVG flags as fallback.
+					if ( 'yes' === $settings['svg_flag'] && $flag_code && ! ( cpel_polylang_has_svg_flags() && ! empty( $flag_information['url'] ) ) ) {
+						$flag_svg         = cpel_flag_svg( $flag_code );
+						$flag_information = $flag_svg ? $flag_svg : $flag_information;
 
 						// If data uri encoded flags are preferred.
-						if ( ! defined( 'PLL_ENCODED_FLAGS' ) || PLL_ENCODED_FLAGS ) {
-							$file_contents   = file_get_contents( CPEL_DIR . $flag_svg['path'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-							$flag_svg['src'] = 'data:image/svg+xml;base64,' . base64_encode( $file_contents );
-						} else {
-							$flag_svg['src'] = $flag_svg['url'];
+						if ( $flag_svg && ( ! defined( 'PLL_ENCODED_FLAGS' ) || PLL_ENCODED_FLAGS ) ) {
+							$file_contents           = file_get_contents( CPEL_DIR . $flag_svg['path'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+							$flag_information['src'] = 'data:image/svg+xml;base64,' . base64_encode( $file_contents );
+						} elseif ( $flag_svg ) {
+							$flag_information['src'] = $flag_svg['url'];
 						}
+					}
 
-						$language_flag = \PLL_Language::get_flag_html( $flag_svg, '', $language['name'] );
-					} elseif ( $flag_code ) {
-						$flag_information = method_exists( '\PLL_Language', 'get_flag_information' ) ? \PLL_Language::get_flag_information( $flag_code ) : \PLL_Language::get_flag_informations( $flag_code );
-						$language_flag    = \PLL_Language::get_flag_html( $flag_information, '', $language['name'] );
+					// Scalable flags are sized by the widget styles.
+					if ( 'yes' === $settings['svg_flag'] && is_array( $flag_information ) ) {
+						unset( $flag_information['width'], $flag_information['height'] );
+					}
+
+					if ( is_array( $flag_information ) && empty( $flag_information['src'] ) && ! empty( $flag_information['url'] ) ) {
+						$flag_information['src'] = $flag_information['url'];
+					}
+
+					if ( ! empty( $flag_information['src'] ) ) {
+						$language_flag = cpel_flag_html( $flag_information, $language['name'] );
 					} else {
 						$language_flag = '<img src="' . esc_url( $language['flag'] ) . '" alt="' . esc_attr( $language['name'] ) . '" />';
 					}
 
 					if ( $flag_code ) {
-						$language_flag = '<span class="cpel-switcher__flag cpel-switcher__flag--' . $flag_code . '">' . $language_flag . '</span>';
+						$language_flag = '<span class="cpel-switcher__flag cpel-switcher__flag--' . sanitize_html_class( cpel_flag_legacy_code( $flag_code ) ) . '">' . $language_flag . '</span>';
 					} else {
 						$language_flag = '<span class="cpel-switcher__flag">' . $language_flag . '</span>';
 					}

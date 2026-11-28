@@ -189,17 +189,119 @@ function cpel_is_translation( $post_id = null ) {
 }
 
 /**
+ * Polylang uses SVG flags (Polylang 3.9+)
+ *
+ * @since 2.6.0
+ *
+ * @return bool
+ */
+function cpel_polylang_has_svg_flags() {
+
+	return defined( 'POLYLANG_VERSION' ) && version_compare( POLYLANG_VERSION, '3.9', '>=' );
+
+}
+
+/**
  * Flag code
+ *
+ * Polylang builtin flags are in 'polylang/flags/{code}.png' (Polylang < 3.9)
+ * or in 'vendor/wpsyntex/flags/{code}.svg' (Polylang 3.9+).
  *
  * @since 2.0.0
  * @since 2.0.5 don't return code for custom flags
+ * @since 2.6.0 support Polylang 3.9+ SVG flags
  *
  * @param  string $flag_url full flag url.
  * @return string|bool  flag code or false
  */
 function cpel_flag_code( $flag_url ) {
 
-	return preg_match( '/polylang\/flags\/(\w+).(?:jpg|png|svg)$/i', $flag_url, $matchs ) ? $matchs[1] : false;
+	return preg_match( '/(?:polylang|wpsyntex)\/flags\/([\w.-]+)\.(?:jpg|png|svg)$/i', (string) $flag_url, $matchs ) ? $matchs[1] : false;
+
+}
+
+/**
+ * Legacy flag code (Polylang < 3.9)
+ *
+ * Polylang 3.9 renamed some regional flags, CPEL flags, emojis and styles use the legacy codes.
+ *
+ * @see PLL_Upgrade::upgrade_3_9()
+ *
+ * @since 2.6.0
+ *
+ * @param  string $flag_code flag code.
+ * @return string legacy flag code
+ */
+function cpel_flag_legacy_code( $flag_code ) {
+
+	$legacy = array(
+		'ar.lang'  => 'arab',
+		'es-pv'    => 'basque',
+		'es-ct'    => 'catalonia',
+		'gb-eng'   => 'england',
+		'eo.lang'  => 'esperanto',
+		'es-ga'    => 'galicia',
+		'iq-kr'    => 'kurdistan',
+		'oci.lang' => 'occitania',
+		'ca-qc'    => 'quebec',
+		'gb-sct'   => 'scotland',
+		'bo.lang'  => 'tibet',
+		'it-34'    => 'veneto',
+		'gb-wls'   => 'wales',
+	);
+
+	return isset( $legacy[ $flag_code ] ) ? $legacy[ $flag_code ] : (string) $flag_code;
+
+}
+
+/**
+ * Flag HTML
+ *
+ * Wrapper of PLL_Language::get_flag_html(), its signature changed in Polylang 3.9.
+ *
+ * @since 2.6.0
+ *
+ * @param  array  $flag flag information (src, width, height).
+ * @param  string $alt  alt attribute.
+ * @return string flag img tag.
+ */
+function cpel_flag_html( $flag, $alt = '' ) {
+
+	return cpel_polylang_has_svg_flags() ? \PLL_Language::get_flag_html( $flag, $alt ) : \PLL_Language::get_flag_html( $flag, '', $alt );
+
+}
+
+/**
+ * Scalable flag URL
+ *
+ * Polylang 3.9+ builtin flags are SVG, older versions use CPEL SVG flags.
+ * Custom flags are always returned untouched.
+ *
+ * @since 2.6.0
+ *
+ * @param  string $flag_url Polylang flag url.
+ * @return string scalable flag url (or the original url).
+ */
+function cpel_flag_scalable_url( $flag_url ) {
+
+	$flag_code = cpel_flag_code( $flag_url );
+
+	if ( ! $flag_code ) {
+		return (string) $flag_url;
+	}
+
+	// Polylang SVG flag (if the flag file exists).
+	if ( cpel_polylang_has_svg_flags() && preg_match( '/\.svg$/i', $flag_url ) ) {
+		$flag_information = \PLL_Language::get_flag_information( $flag_code );
+
+		if ( ! empty( $flag_information['url'] ) ) {
+			return (string) $flag_url;
+		}
+	}
+
+	$flag_svg = cpel_flag_svg( $flag_code );
+
+	return $flag_svg ? $flag_svg['url'] : (string) $flag_url;
 
 }
 
@@ -246,6 +348,12 @@ function cpel_esc_language_url( $url ) {
  */
 function cpel_flag_svg( $flag_code ) {
 
+	$flag_code = cpel_flag_legacy_code( $flag_code );
+
+	if ( ! preg_match( '/^[\w-]+$/', $flag_code ) ) {
+		return false;
+	}
+
 	$flag_path = "/assets/flags/$flag_code.svg";
 
 	if ( file_exists( CPEL_DIR . $flag_path ) ) {
@@ -270,7 +378,8 @@ function cpel_flag_svg( $flag_code ) {
 function cpel_flag_emoji( $flag_code ) {
 
 	$emojis = include __DIR__ . '/util/emojis.php';
+	$legacy = cpel_flag_legacy_code( $flag_code );
 
-	return apply_filters( 'cpel/filter/flag_emoji', isset( $emojis[ $flag_code ] ) ? $emojis[ $flag_code ] : false, $flag_code );
+	return apply_filters( 'cpel/filter/flag_emoji', isset( $emojis[ $legacy ] ) ? $emojis[ $legacy ] : false, $flag_code );
 
 }

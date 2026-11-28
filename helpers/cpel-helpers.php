@@ -30,8 +30,7 @@ class CPEL_Helpers {
 	 * @return string|false The flag code if found, false otherwise.
 	 */
 	public static function get_flag_code( $flag_url ) {
-		$flag_code = preg_match( '/polylang\/flags\/([a-z]+)\.(png|svg|jpg|jpeg)$/i', $flag_url, $matches ) ? $matches[1] : false;
-		return $flag_code;
+		return cpel_flag_code( $flag_url );
 	}
 
 	/**
@@ -44,25 +43,13 @@ class CPEL_Helpers {
 	 * @return string The HTML markup for the flag.
 	 */
 	public static function get_country_flag( $flag_url, $lang ) {
-		$country_code = self::get_flag_code( $flag_url );
-		$flag         = [];
+		$flag = array( 'src' => cpel_flag_scalable_url( $flag_url ) );
 
-		if ( $country_code && class_exists( 'PLL_Language' ) && method_exists( 'PLL_Language', 'get_flag_html' ) ) {
-			$plugin_url   = CPEL_Helpers::get_plugin_url();
-			$flag['path'] = CPEL_DIR . 'assets/flags/' . esc_html( $country_code ) . '.svg';
-			$flag['url']  = esc_url( $plugin_url . 'assets/flags/' . esc_html( $country_code ) . '.svg' );
-			$flag['src']  = $flag['url'];
-			$flag_html    = \PLL_Language::get_flag_html( $flag, '', $lang );
-			return $flag_html;
-		}
-
-		$flag['src'] = $flag_url;
-		$flag_html   = \PLL_Language::get_flag_html( $flag, '', $lang );
-		return $flag_html;
+		return cpel_flag_html( $flag, $lang );
 	}
 
 	/**
-	 * Convert Polylang PNG flag URL to plugin's SVG flag URL.
+	 * Scalable flag URL: Polylang 3.9+ SVG flag, or plugin's SVG flag for older Polylang.
 	 * Consolidated method to avoid duplication across frontend and admin.
 	 *
 	 * @since 2.5.6
@@ -71,20 +58,7 @@ class CPEL_Helpers {
 	 * @return string Plugin's SVG flag URL or original if not found.
 	 */
 	public static function get_plugin_flag_url( $polylang_flag_url ) {
-		if ( empty( $polylang_flag_url ) ) {
-			return '';
-		}
-		
-		// Get flag code from Polylang URL
-		$flag_code = self::get_flag_code( $polylang_flag_url );
-		
-		if ( empty( $flag_code ) ) {
-			return $polylang_flag_url; // Fallback to original
-		}
-		
-		// Build path to plugin's SVG flag
-		$plugin_url = CPEL_Helpers::get_plugin_url();
-		return $plugin_url . 'assets/flags/' . $flag_code . '.svg';
+		return cpel_flag_scalable_url( $polylang_flag_url );
 	}
 
 	/**

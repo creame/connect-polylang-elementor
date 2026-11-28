@@ -211,6 +211,7 @@ There are quite a few:
 * **Fixed:** Elementor editor search ignoring the active language (templates, posts and terms), also in the new V4 editor controls. Reported by @aidezmoi.
 * **Fixed:** Template conditions translation for "Child of" / "Any child of" pages and terms.
 * **Fixed:** Missing icon in Language Switcher dropdown.
+* **Fixed:** Flags with Polylang 3.9+: use Polylang SVG flags (CPEL flags as fallback), renamed regional flag codes and deprecated `get_flag_html()` arguments.
 * **Improved:** Language switcher accessibility.
 * **Improved:** Overall onboarding experience for first-time users.
 * **Improved:** Language switcher design and placement for better usability.
