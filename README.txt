@@ -124,6 +124,7 @@ Please, send your suggestions and feedback - Thank you for using or trying out t
 
 * WordPress version 4.7 or higher
 * [Elementor](https://wordpress.org/plugins/elementor/) and [Polylang](https://wordpress.org/plugins/polylang/) plugins - free versions from WordPress.org Plugin Directory
+* or [Polylang Pro](https://polylang.pro/downloads/polylang-pro/) 3.8.8 or higher
 * **Recommended:** [**Elementor Pro**](https://be.elementor.com/visit/?bta=61741&brand=elementor&utm_campaign=wporg) *(affiliate link)* which is needed for Theme Building possibilities (header, footer, 404, archive templates, etc.) and Dynamic Tags.
 
 = Installation =
@@ -173,6 +174,8 @@ Polylang Pro is not required.
 
 All features of "Connect Polylang for Elementor" work with both, *Polylang* and *Polylang Pro*.
 
+If you use *Polylang Pro*, version **3.8.8 or later** is required. Older versions are not recognized by WordPress as the required *Polylang* plugin, so this plugin can't be installed or activated.
+
 
 = Are custom flags supported? =
 In general, [custom flags](https://polylang.pro/doc/can-i-use-my-own-flags-for-the-language-switcher/) are supported in the Polylang Switcher Elementor widget and in the Dynamic Tag (Current Language Flag).
@@ -221,7 +224,6 @@ Please report security bugs found in the source code of the undefined plugin thr
 * **Improved:** Overall onboarding experience for first-time users.
 * **Improved:** Language switcher design and placement for better usability.
 * **Improved:** Assets loaded conditionally.
-* **Tweak:** Removed Polylang from "Requires Plugins" header (compatible with Polylang Pro).
 * **Compatibility:** WordPress 7.1, Elementor 4.4.2 and Polylang 3.9.2.
 
 = 2.5.5 =

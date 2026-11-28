@@ -19,7 +19,7 @@
  * Domain Path:       /languages/
  * Requires WP:       5.4
  * Requires PHP:      5.6
- * Requires Plugins:  elementor
+ * Requires Plugins:  polylang, elementor
  * Elementor tested up to: 4.4.2
  * Elementor Pro tested up to: 4.4.2
  *
