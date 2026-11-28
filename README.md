@@ -199,13 +199,21 @@ There are quite a few:
 
 ## Changelog
 
-## Version 2.6.0 | 2026-01-16 
+## Version 2.6.1 | 2026-11-26
+* **Fixed:** Updated URL handling in the Language Switcher to prevent unintended shortcode execution.
+* **Fixed:** Elementor editor search ignoring the active language (templates, posts and terms). Reported by @aidezmoi.
+* **Tested Upto:** Elementor v4.4.2 and Polylang v3.9.2.
+
+## Version 2.6.0 | 2026-04-07
 
 * **Added:** New dashboard section with a **Getting Started** page to help users set up the plugin quickly.
 * **Added:** **Floating language switcher designer** to customize the language switcher visually, without coding.
 * **Added:** AutoPoly promotional admin notice.
 * **Improved:** Overall onboarding experience for first-time users.
 * **Improved:** Language switcher design and placement for better usability.
+* **Improved:** Minor code Improvements.
+* **Compatibility:** Elementor v4.0.1 and Polylang v3.8
+* **Tested upto:** WordPress V7.0
 
 ## 2.5.5 
 * Tweaks: Enhanced editor language switcher control

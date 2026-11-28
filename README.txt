@@ -210,6 +210,7 @@ Please report security bugs found in the source code of the undefined plugin thr
 
 = Version 2.6.1 | 2026-11-26 =
 * **Fixed:** Updated URL handling in the Language Switcher to prevent unintended shortcode execution.
+* **Fixed:** Elementor editor search ignoring the active language (templates, posts and terms). Reported by @aidezmoi.
 * **Tested Upto:** Elementor v4.4.2 and Polylang v3.9.2.
 
 = Version 2.6.0 | 2026-04-07 =
