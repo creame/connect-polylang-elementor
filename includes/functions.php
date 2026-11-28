@@ -136,6 +136,28 @@ function cpel_get_elementor_editor_post_id() {
 }
 
 /**
+ * Post ID of the Elementor editor that made the current request, from the referer.
+ *
+ * Used for REST requests made from the editor, which don't carry the post ID.
+ *
+ * @since 2.6.0
+ *
+ * @return int Post ID, or 0 if the referer is not the Elementor editor.
+ */
+function cpel_get_elementor_editor_referer_post_id() {
+
+	if ( empty( $_SERVER['HTTP_REFERER'] ) ) {
+		return 0;
+	}
+
+	$query = array();
+	wp_parse_str( (string) wp_parse_url( esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ) ), PHP_URL_QUERY ), $query );
+
+	return isset( $query['action'], $query['post'] ) && 'elementor' === $query['action'] ? absint( $query['post'] ) : 0;
+
+}
+
+/**
  * Polylang language slug for the document open in the Elementor editor.
  *
  * @since 2.5.6

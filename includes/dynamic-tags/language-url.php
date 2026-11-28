@@ -23,10 +23,6 @@ class LanguageUrl extends Data_Tag {
 		return array( Module::URL_CATEGORY );
 	}
 
-	public function get_panel_template() {
-		return ' ({{ url }})';
-	}
-
 	public function get_value( array $options = array() ) {
 		return $this->get_language_field( 'url' );
 	}

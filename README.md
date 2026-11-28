@@ -208,8 +208,8 @@ There are quite a few:
 * **Added:** "Switcher name" control (aria-label) in the Language Switcher widget.
 * **Added:** AutoPoly promotional admin notice.
 * **Fixed:** URL handling in the Language Switcher to prevent unintended shortcode execution.
-* **Fixed:** Elementor editor search ignoring the active language (templates, posts and terms). Reported by @aidezmoi.
-* **Fixed:** Template conditions translation for "Child of" / "Any child of" pages.
+* **Fixed:** Elementor editor search ignoring the active language (templates, posts and terms), also in the new V4 editor controls. Reported by @aidezmoi.
+* **Fixed:** Template conditions translation for "Child of" / "Any child of" pages and terms.
 * **Fixed:** Missing icon in Language Switcher dropdown.
 * **Improved:** Language switcher accessibility.
 * **Improved:** Overall onboarding experience for first-time users.
