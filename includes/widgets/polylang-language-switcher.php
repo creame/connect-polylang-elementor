@@ -842,7 +842,7 @@ private function get_svg_icon( $icon_name ) {
 				$lang_links[ strtolower( $lang_code ) ] = sprintf(
 					'<a lang="%1$s" hreflang="%1$s" href="%2$s">%3$s%4$s%5$s</a>',
 					esc_attr( $language['locale'] ),
-					esc_url( $language['url'] ),
+					cpel_esc_language_url( $language['url'] ),
 					$language_flag,
 					$settings['show_language_name'] ? '<span class="cpel-switcher__name">' . esc_html( $language['name'] ) . '</span>' : '',
 					$settings['show_language_code'] ? '<span class="cpel-switcher__code">' . esc_html( $language_code ) . '</span>' : ''
@@ -879,6 +879,9 @@ private function get_svg_icon( $icon_name ) {
 			}
 
 			$output .= '</nav>';
+
+			// Neutralise shortcode brackets so a later do_shortcode() pass cannot run visitor input.
+			$output = str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), $output );
 
 			echo $output; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 

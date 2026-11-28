@@ -3,9 +3,9 @@ Contributors: creapuntome, pacotole, daveshine, narinder-singh, p4fbradjohnson
 Donate link: https://github.com/sponsors/creame
 Tags: elementor, polylang, multilingual, language switcher, dynamic tags
 Requires at least: 5.4
-Tested up to:7.0
+Tested up to: 7.1
 Requires PHP: 5.6
-Stable tag: 2.6.0
+Stable tag: 2.6.1
 License: GPL-2.0-or-later
 License URI: https://opensource.org/licenses/GPL-2.0
 
@@ -207,6 +207,10 @@ Please report security bugs found in the source code of the undefined plugin thr
 3. Preview how the Polylang–Elementor language switcher looks on the frontend.
 
 == Changelog ==
+
+= Version 2.6.1 | 2026-11-26 =
+* **Fixed:** Updated URL handling in the Language Switcher to prevent unintended shortcode execution.
+* **Tested Upto:** Elementor v4.4.2 and Polylang v3.9.2.
 
 = Version 2.6.0 | 2026-04-07 =
 

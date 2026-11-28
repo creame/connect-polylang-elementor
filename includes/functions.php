@@ -145,6 +145,39 @@ function cpel_flag_code( $flag_url ) {
 }
 
 /**
+ * Percent-encode square brackets in a URL.
+ *
+ * Language URLs can carry the visitor's own query string. esc_url() keeps
+ * "[" and "]" when the query holds a second copy of the site origin, and
+ * do_shortcode() (the_content, priority 11) then runs any shortcode found
+ * in the printed link. Percent-encoding the brackets stops that match.
+ *
+ * @since 2.5.6
+ *
+ * @param  string $url URL.
+ * @return string URL without raw square brackets.
+ */
+function cpel_encode_url_brackets( $url ) {
+
+	return str_replace( array( '[', ']' ), array( '%5B', '%5D' ), (string) $url );
+
+}
+
+/**
+ * Escape a language URL for output inside post content.
+ *
+ * @since 2.5.6
+ *
+ * @param  string $url Language URL.
+ * @return string Escaped URL safe to print in an href attribute.
+ */
+function cpel_esc_language_url( $url ) {
+
+	return cpel_encode_url_brackets( esc_url( (string) $url ) );
+
+}
+
+/**
  * SVG flag info
  *
  * @since 2.0.0
