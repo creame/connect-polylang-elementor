@@ -567,6 +567,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 				'label'        => __( 'Aspect Ratio', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
 				'type'         => Controls_Manager::SELECT,
 				'options'      => array(
+					'32' => '3:2',
 					'43' => '4:3',
 					'11' => '1:1',
 				),
@@ -588,6 +589,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 				'selectors' => array(
 					'{{WRAPPER}}.cpel-switcher--aspect-ratio-11 .cpel-switcher__flag' => 'width: {{SIZE}}{{UNIT}}; height: {{SIZE}}{{UNIT}};',
 					'{{WRAPPER}}.cpel-switcher--aspect-ratio-43 .cpel-switcher__flag' => 'width: {{SIZE}}{{UNIT}}; height: calc({{SIZE}}{{UNIT}} * 0.75);',
+					'{{WRAPPER}}.cpel-switcher--aspect-ratio-32 .cpel-switcher__flag' => 'width: {{SIZE}}{{UNIT}}; height: calc({{SIZE}}{{UNIT}} / 1.5);',
 				),
 				'condition' => array( 'svg_flag' => 'yes' ),
 			)
