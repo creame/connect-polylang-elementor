@@ -52,7 +52,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 	 */
 	public function get_title() {
 
-		return __( 'Language switcher', 'polylang' ); // phpcs:ignore WordPress.WP.I18n
+		return __( 'Language switcher', 'connect-polylang-elementor' );
 
 	}
 
@@ -223,7 +223,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_control(
 			'hide_current',
 			array(
-				'label'        => __( 'Hides the current language', 'polylang' ), // phpcs:ignore WordPress.WP.I18n
+				'label'        => __( 'Hides the current language', 'connect-polylang-elementor' ),
 				'type'         => Controls_Manager::SWITCHER,
 				'return_value' => 'yes',
 				'default'      => '',
@@ -234,7 +234,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_control(
 			'hide_missing',
 			array(
-				'label'        => __( 'Hides languages with no translation', 'polylang' ), // phpcs:ignore WordPress.WP.I18n
+				'label'        => __( 'Hides languages with no translation', 'connect-polylang-elementor' ),
 				'type'         => Controls_Manager::SWITCHER,
 				'return_value' => 'yes',
 				'default'      => '',
@@ -244,7 +244,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_control(
 			'show_country_flag',
 			array(
-				'label'        => __( 'Displays flags', 'polylang' ), // phpcs:ignore WordPress.WP.I18n
+				'label'        => __( 'Displays flags', 'connect-polylang-elementor' ),
 				'type'         => Controls_Manager::SWITCHER,
 				'return_value' => 'yes',
 				'default'      => 'yes',
@@ -254,7 +254,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_control(
 			'show_language_name',
 			array(
-				'label'        => __( 'Displays language names', 'polylang' ), // phpcs:ignore WordPress.WP.I18n
+				'label'        => __( 'Displays language names', 'connect-polylang-elementor' ),
 				'type'         => Controls_Manager::SWITCHER,
 				'return_value' => 'yes',
 				'default'      => 'yes',
@@ -329,7 +329,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 
 		$this->start_controls_tab(
 			'tab_menu_item_hover',
-			array( 'label' => __( 'Hover', '__elementor' ) ) // phpcs:ignore WordPress.WP.I18n
+			array( 'label' => __( 'Hover', 'elementor' ) ) // phpcs:ignore WordPress.WP.I18n
 		);
 
 		$this->add_group_control(
@@ -483,11 +483,11 @@ class PolylangLanguageSwitcher extends Widget_Base {
 				'type'         => Controls_Manager::CHOOSE,
 				'options'      => array(
 					'down' => array(
-						'title' => __( 'Down', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
+						'title' => __( 'Down', 'connect-polylang-elementor' ),
 						'icon'  => 'eicon-arrow-down',
 					),
 					'up'   => array(
-						'title' => __( 'Up', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
+						'title' => __( 'Up', 'connect-polylang-elementor' ),
 						'icon'  => 'eicon-arrow-up',
 					),
 				),
@@ -545,7 +545,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->start_controls_section(
 			'country_flag_section',
 			array(
-				'label'     => __( 'Flag', 'polylang' ), // phpcs:ignore WordPress.WP.I18n
+				'label'     => __( 'Flag', 'connect-polylang-elementor' ),
 				'tab'       => Controls_Manager::TAB_STYLE,
 				'condition' => array( 'show_country_flag' => 'yes' ),
 			)
@@ -626,7 +626,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_responsive_control(
 			'text_indent_language_name',
 			array(
-				'label'     => __( 'Text Indent', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
+				'label'     => __( 'Text Indent', 'connect-polylang-elementor' ),
 				'type'      => Controls_Manager::SLIDER,
 				'range'     => array(
 					'px' => array( 'max' => 50 ),
@@ -666,7 +666,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->add_responsive_control(
 			'text_indent_language_code',
 			array(
-				'label'     => __( 'Text Indent', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
+				'label'     => __( 'Text Indent', 'connect-polylang-elementor' ),
 				'type'      => Controls_Manager::SLIDER,
 				'range'     => array(
 					'px' => array( 'max' => 50 ),

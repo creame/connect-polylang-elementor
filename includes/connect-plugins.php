@@ -784,8 +784,8 @@ class ConnectPlugins {
 						'name'  => "cpel-{$language->slug}",
 						'icon'  => 'eicon-plus',
 						'title' => $use_emojis
-							? sprintf( __( 'Add a translation — %s', 'connect-polylang-elementor' ), cpel_flag_emoji( $language->flag_code ) ) // phpcs:ignore WordPress.WP.I18n
-							: sprintf( __( 'Add a translation in %s', 'polylang' ), $language->name ), // phpcs:ignore WordPress.WP.I18n
+							? sprintf( __( 'Add a translation — %s', 'connect-polylang-elementor' ), cpel_flag_emoji( $language->flag_code ) )
+							: sprintf( __( 'Add a translation in %s', 'connect-polylang-elementor' ), $language->name ),
 						'type'  => 'link',
 						'link'  => $link,
 					);
@@ -794,7 +794,7 @@ class ConnectPlugins {
 
 			$group = array(
 				'name'  => 'cpel',
-				'title' => __( 'Languages', 'polylang' ), // phpcs:ignore WordPress.WP.I18n
+				'title' => __( 'Languages', 'connect-polylang-elementor' ),
 				'items' => $items,
 			);
 
@@ -928,7 +928,7 @@ class ConnectPlugins {
 				$is_active = 'publish' === $data['status'];
 			}
 
-			$data['instances'] = array( 'cpel' => sprintf( esc_html__( '(from %s)', 'connect-polylang-elementor' ), strtoupper( $language ) ) ) + $instances; // phpcs:ignore WordPress.WP.I18n
+			$data['instances'] = array( 'cpel' => sprintf( esc_html__( '(from %s)', 'connect-polylang-elementor' ), strtoupper( $language ) ) ) + $instances;
 			$data['isActive']  = $is_active;
 		}
 
@@ -1015,7 +1015,7 @@ class ConnectPlugins {
 		$document->start_controls_section(
 			'cpel_language_section',
 			array(
-				'label' => esc_html__( 'Languages', 'polylang' ), // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch
+				'label' => esc_html__( 'Languages', 'connect-polylang-elementor' ),
 				'tab'   => \Elementor\Controls_Manager::TAB_SETTINGS,
 			)
 		);
@@ -1064,7 +1064,7 @@ class ConnectPlugins {
 				$lang_parts['class'] .= ' add-new';
 				$lang_parts['icon']   = '<i class="eicon-plus"></i>';
 				$lang_parts['href']   = $create_link;
-				$lang_parts['text']   = '<span class="text">' . sprintf( esc_html__( 'Add a translation in %s', 'polylang' ), strtolower( esc_html( $language->name ) ) ) . '</span>';  // phpcs:ignore WordPress.WP.I18n
+				$lang_parts['text']   = '<span class="text">' . sprintf( esc_html__( 'Add a translation in %s', 'connect-polylang-elementor' ), strtolower( esc_html( $language->name ) ) ) . '</span>';
 			}
 
 			$raw_html .= sprintf(

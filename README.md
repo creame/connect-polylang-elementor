@@ -215,6 +215,7 @@ There are quite a few:
 * **Improved:** Overall onboarding experience for first-time users.
 * **Improved:** Language switcher design and placement for better usability.
 * **Improved:** Assets loaded conditionally.
+* **Tweak:** Use the plugin's own textdomain instead of Polylang's (some strings didn't exist in Polylang).
 * **Compatibility:** WordPress 7.1, Elementor 4.4.2 and Polylang 3.9.2.
 
 ## 2.5.5 
