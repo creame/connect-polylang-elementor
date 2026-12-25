@@ -56,7 +56,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 			<section class="cpel-gs-card cpel-gs-card--step">
 				<div class="cpel-gs-card-header">
-					<div class="cpel-gs-step-badge">1</div>
+					<div class="cpel-step-heading-badge">1</div>
 					<div class="cpel-gs-card-header-content">
 						<h3 class="cpel-gs-card-title">
 							<?php esc_html_e( 'Translate Elementor Templates', 'connect-polylang-elementor' ); ?>
@@ -84,7 +84,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 					</div>
 				<?php endif; ?>
 
-				<ul class="cpel-gs-list">
+				<ol class="cpel-gs-list">
 					<li>
 						<?php
 						/* translators: admin navigation path. */
@@ -99,7 +99,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 					<li><?php esc_html_e( 'Use Polylang\'s language options to add translations for the template.', 'connect-polylang-elementor' ); ?></li>
 					<li><?php esc_html_e( 'Translate the content and save the template.', 'connect-polylang-elementor' ); ?></li>
 					<li><?php esc_html_e( 'Each translated template will be linked automatically, ensuring the correct language version is displayed on your website.', 'connect-polylang-elementor' ); ?></li>
-				</ul>
+				</ol>
 
 				<div class="cpel-gs-actions">
 					<a
@@ -121,7 +121,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 			<section class="cpel-gs-card cpel-gs-card--step cpel-gs-card--muted">
 				<div class="cpel-gs-card-header">
-					<div class="cpel-gs-step-badge">2</div>
+					<div class="cpel-step-heading-badge">2</div>
 					<div class="cpel-gs-card-header-content">
 						<h3 class="cpel-gs-card-title">
 							<?php esc_html_e( 'Add Language Switcher Widget', 'connect-polylang-elementor' ); ?>
@@ -180,18 +180,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 							allowfullscreen>
 						</iframe>
 					</div>
-
-					<a
-						href="https://www.youtube.com/watch?v=7DUh-bggJBs"
-						class="button button-secondary cpel-gs-video-cta"
-						target="_blank"
-						rel="noopener noreferrer"
-					>
-						<span class="cpel-gs-video-cta-icon" aria-hidden="true"></span>
-						<span class="cpel-gs-video-cta-label">
-							<?php esc_html_e( 'Watch on YouTube', 'connect-polylang-elementor' ); ?>
-						</span>
-					</a>
+	
 				</div>
 			</section>
 
