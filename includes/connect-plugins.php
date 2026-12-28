@@ -523,7 +523,20 @@ class ConnectPlugins {
 
 		}
 
-		return $translation ? $translation : $value;
+		/*
+		 * Only trust a translation that is itself a published Elementor kit.
+		 * Without this check any user who can link a post as the kit's
+		 * translation (e.g. a Contributor's draft) could make that post the
+		 * active kit for the site.
+		 */
+		if ( $translation
+			&& 'publish' === get_post_status( $translation )
+			&& 'kit' === get_post_meta( $translation, '_elementor_template_type', true )
+		) {
+			return $translation;
+		}
+
+		return $value;
 
 	}
 
