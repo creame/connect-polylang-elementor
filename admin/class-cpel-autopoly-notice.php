@@ -43,27 +43,37 @@ class CPEL_AutoPoly_Notice
      */
     public function dismiss_notice_ajax()
     {
-        if (!current_user_can('manage_options')) {
-            wp_send_json_error(['message' => 'Permission denied']);
-        }
+        // Any logged-in user may hide the notice for themselves; it only writes their own user meta.
         check_ajax_referer('cpel_dismiss_notice', 'nonce');
-        
+
         $user_id = get_current_user_id();
+        if (! $user_id ) {
+            wp_send_json_error([ 'message' => __('Permission denied.', 'connect-polylang-elementor') ], 403);
+        }
+
         update_user_meta($user_id, 'cpel_autopoly_notice_dismissed', '1');
         
         wp_send_json_success();
     }
     
     /**
-     * Check if we should display the notice on current page
+     * Check if we should display the notice on current page.
+     * Also used by the dashboard to load the notice assets only when it is shown.
+     *
+     * @return bool
      */
-    private function should_display_notice()
+    public function should_display_notice()
     {
         // Check if Elementor is active and has admin notices component
         if (! did_action('elementor/loaded') ) {
             return false;
         }
-        
+
+        // The button installs or activates AutoPoly (ajax_install_autopoly() needs install_plugins).
+        if (! current_user_can('install_plugins') ) {
+            return false;
+        }
+
         // Check if user already dismissed this notice
         $user_id = get_current_user_id();
         $dismissed = get_user_meta($user_id, 'cpel_autopoly_notice_dismissed', true);
@@ -71,9 +81,9 @@ class CPEL_AutoPoly_Notice
             return false;
         }
         
-        // Check if AutoPoly is already active
+        // Check if AutoPoly (free or Pro) is already active
         $status = CPEL_Helpers::get_autopoly_status();
-        if ($status['active'] ) {
+        if ($status['any_active'] ) {
             return false;
         }
         
@@ -83,9 +93,8 @@ class CPEL_AutoPoly_Notice
             return false;
         }
         
-        // Check if we're on target pages
+        // Check if we're on target pages.
         $show_on_screens = [
-        'edit-elementor_library',
         'plugins',
         ];
         
@@ -135,7 +144,8 @@ class CPEL_AutoPoly_Notice
             ],
             ];
             
-            $admin_notices->print_admin_notice($notice_options);
+            // Elementor skips the Plugins page by default; should_display_notice() already limits the screens.
+            $admin_notices->print_admin_notice($notice_options, []);
             
             $this->enqueue_notice_scripts();
             
@@ -158,6 +168,8 @@ class CPEL_AutoPoly_Notice
             true
         );
         
+        wp_localize_script('cpel-autopoly-helper', 'cpelAutoPolyHelper', CPEL_Helpers::get_autopoly_helper_strings());
+
         // Add custom script for Elementor notice integration
         wp_add_inline_script('cpel-autopoly-helper', $this->get_elementor_notice_script());
         

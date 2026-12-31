@@ -4,8 +4,8 @@ Donate link: https://github.com/sponsors/creame
 Tags: elementor, polylang, multilingual, language switcher, dynamic tags
 Requires at least: 5.4
 Tested up to: 7.2
-Requires PHP: 5.6
-Stable tag: 2.6.1
+Requires PHP: 7.0
+Stable tag: 2.7.0
 License: GPL-2.0-or-later
 License URI: https://opensource.org/licenses/GPL-2.0
 
@@ -210,6 +210,18 @@ Please report security bugs found in the source code of the undefined plugin thr
 3. Preview how the Polylang–Elementor language switcher looks on the frontend.
 
 == Changelog ==
+= 2.7.0 =
+* **Added:** Setting to keep the Elementor editor on your main domain when each language has its own domain.
+* **Added:** Loop templates and popups now show in the current language.
+* **Added:** Elementor V4 Global Classes and Variables are shared by all languages.
+* **Added:** More style options in the Language Switcher widget.
+* **Added:** Open the floating language switcher on hover or click.
+* **Improved:** Plugin dashboard design.
+* **Improved:** Language switcher accessibility, dropdown position and cache support.
+* **Fixed:** Wrong "Edit with Elementor" links on language subdomains.
+* **Security:** Minor security improvements.
+* **Compatibility:** WordPress 7.2, Elementor 4.4.4, Polylang 3.9.3.
+
 = 2.6.1 =
 * **Security:** Minor Security fix dectected by patchstack.
 * **Improved:** Minor Styles improvements.

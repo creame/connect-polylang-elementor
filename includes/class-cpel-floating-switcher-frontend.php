@@ -35,26 +35,24 @@ class CPEL_Floating_Lang_Switcher_Frontend
     private $config;
     
     /**
-     * Current viewport type (mobile or desktop)
+     * Whether the switcher was already printed in this request.
      *
-     * @since 2.5.6
-     * @var   string
+     * @since 2.7.0
+     * @var   bool
      */
-    private $viewport;
-    
+    private static $rendered = false;
+
     /**
      * Constructor
      *
-     * Detects viewport type and registers WordPress hooks for
-     * asset enqueuing and switcher rendering.
+     * Registers WordPress hooks for asset enqueuing and switcher rendering.
+     * Desktop and mobile layouts are both printed and chosen with CSS, so
+     * the output is the same for every device and safe for page caching.
      *
      * @since 2.5.6
      */
     public function __construct()
     {
-        // Detect viewport type (mobile or desktop)
-        $this->viewport = wp_is_mobile() ? 'mobile' : 'desktop';
-        
         // Enqueue frontend CSS and JavaScript
         add_action('wp_enqueue_scripts', [ $this, 'enqueue_assets' ]);
         
@@ -74,7 +72,11 @@ class CPEL_Floating_Lang_Switcher_Frontend
     private function get_config()
     {
         if ($this->config === null ) {
-            $this->config = get_option('cpel_floating_switcher_config', []);
+            // Older or partial saved settings get the missing keys from the defaults.
+            // Layouts are left as saved: get_layout() fills them and lets mobile fall back to desktop.
+            $defaults = CPEL_Helpers::get_floater_defaults();
+            unset($defaults['layoutCustomizer']);
+            $this->config = CPEL_Helpers::merge_floater_defaults(get_option('cpel_floating_switcher_config', []), $defaults);
         }
         return $this->config;
     }
@@ -93,7 +95,20 @@ class CPEL_Floating_Lang_Switcher_Frontend
         $config = $this->get_config();
         return ! empty($config['enabled']);
     }
-    
+
+    /**
+     * Whether the switcher should show on this request.
+     *
+     * Not inside the Elementor editor or its preview, where it would cover the page being edited.
+     *
+     * @since  2.7.0
+     * @return bool True to show the switcher.
+     */
+    private function should_display()
+    {
+        return $this->is_enabled() && ! CPEL_Helpers::is_elementor_preview();
+    }
+
     /**
      * Enqueue Frontend Assets
      *
@@ -104,8 +119,8 @@ class CPEL_Floating_Lang_Switcher_Frontend
      */
     public function enqueue_assets()
     {
-        // Only enqueue if switcher is enabled
-        if (! $this->is_enabled() ) {
+        // Only enqueue if the switcher shows on this request
+        if (! $this->should_display() ) {
             return;
         }
     
@@ -120,14 +135,14 @@ class CPEL_Floating_Lang_Switcher_Frontend
             $version
         );
     
-        // Add custom CSS inline if enabled in settings
+        // Add custom CSS inline if enabled in settings (the only place it is printed)
         $config = $this->get_config();
         if (! empty($config['enableCustomCss']) && ! empty($config['customCss']) ) {
-            // Sanitize CSS content for security
-            $custom_css = wp_strip_all_tags($config['customCss']);
-            $custom_css = preg_replace('/<script\b[^>]*>.*?<\/script>/is', '', $custom_css);
-        
-            wp_add_inline_style('cpel-floating-switcher-frontend', $custom_css);
+            // Same rules as on save, run again before printing.
+            $custom_css = CPEL_Helpers::sanitize_custom_css($config['customCss']);
+            if ('' !== $custom_css ) {
+                wp_add_inline_style('cpel-floating-switcher-frontend', $custom_css);
+            }
         }
     
         // Enqueue frontend JavaScript for interactions
@@ -151,8 +166,8 @@ class CPEL_Floating_Lang_Switcher_Frontend
      */
     public function render_floater()
     {
-        // Only render if enabled
-        if (! $this->is_enabled() ) {
+        // Only render once, and only where the switcher should show
+        if (self::$rendered || ! $this->should_display() ) {
             return;
         }
         
@@ -162,61 +177,74 @@ class CPEL_Floating_Lang_Switcher_Frontend
         }
         
         $config = $this->get_config();
-        // Get layout config for current viewport (mobile/desktop)
-        $layout = $config['layoutCustomizer'][ $this->viewport ] ?? $config['layoutCustomizer']['desktop'];
+        // Desktop and mobile layouts; CSS picks the one for the screen width
+        $desktop = $this->get_layout($config, 'desktop');
+        $mobile  = $this->get_layout($config, 'mobile');
         
         // Get available languages from Polylang
-        $languages = $this->get_polylang_languages($config, $layout);
+        $languages = $this->get_polylang_languages($desktop, $mobile);
         
         // Don't render if no languages available
         if (empty($languages) ) {
             return;
         }
         
-        // Determine switcher type (dropdown or side-by-side)
-        $is_dropdown = $config['type'] === 'dropdown';
+        // Side by Side only fits a few languages; with more show the dropdown
+        $is_dropdown = $config['type'] === 'dropdown' || ! CPEL_Helpers::is_floater_side_by_side_allowed();
         
         // Build inline CSS styles for the switcher
-        $styles = $this->build_switcher_styles($config, $layout);
+        $styles = $this->build_switcher_styles($config, $desktop, $mobile);
         
-        // Determine position class based on layout
-        $position_class = strpos($layout['position'], 'top') !== false 
-            ? 'cpel-switcher-position-top' 
-            : 'cpel-switcher-position-bottom';
+        self::$rendered = true;
         
         // Render the complete switcher HTML
-        $this->render_switcher_html($languages, $config, $layout, $styles, $position_class, $is_dropdown);
-        
-        // Output custom CSS in footer if enabled
-        if (! empty($config['enableCustomCss']) && ! empty($config['customCss']) ) {
-            // Sanitize CSS: remove script tags and dangerous content for security
-            $custom_css = wp_strip_all_tags($config['customCss']);
-            $custom_css = preg_replace('/<script\b[^>]*>.*?<\/script>/is', '', $custom_css);
-    
-            // Output custom CSS safely in a style tag
-            echo '<style id="cpel-floating-switcher-custom-css">';
-            echo wp_kses(
-                $custom_css, array(
-                'style' => array(),
-                ) 
-            );
-            echo '</style>';
-        }
+        $this->render_switcher_html($languages, $desktop, $mobile, $styles, $is_dropdown, $config);
+    }
+
+    /**
+     * Get Layout
+     *
+     * Layout settings of one device, with defaults for missing values.
+     *
+     * @since  2.7.0
+     * @param  array  $config Switcher configuration
+     * @param  string $device desktop or mobile
+     * @return array Layout configuration
+     */
+    private function get_layout( $config, $device )
+    {
+        $layouts = isset($config['layoutCustomizer']) && is_array($config['layoutCustomizer']) ? $config['layoutCustomizer'] : [];
+        $layout  = $layouts[ $device ] ?? ( $layouts['desktop'] ?? [] );
+
+        return wp_parse_args(
+            is_array($layout) ? $layout : [],
+            [
+                'position'         => 'bottom-right',
+                'width'            => 'default',
+                'customWidth'      => 216,
+                'padding'          => 'default',
+                'customPadding'    => 0,
+                'flagIconPosition' => 'before',
+                'languageNames'    => 'full',
+                // Settings saved before 2.7.0 have no openOn: keep hover on desktop, click on mobile
+                'openOn'           => 'mobile' === $device ? 'click' : 'hover',
+            ]
+        );
     }
     
     /**
      * Get Polylang Languages
      *
      * Retrieves and processes language data from Polylang.
-     * Formats each language with code, name, URL, flag, and current status.
+     * Formats each language with code, names, URL, flag, and current status.
      * Places the current language first in the array.
      *
      * @since  2.5.5
-     * @param  array $config Switcher configuration
-     * @param  array $layout Layout configuration for current viewport
+     * @param  array $desktop Desktop layout configuration
+     * @param  array $mobile  Mobile layout configuration
      * @return array Array of formatted language objects
      */
-    private function get_polylang_languages( $config, $layout )
+    private function get_polylang_languages( $desktop, $mobile )
     {
         $current_lang = pll_current_language();
         $languages    = [];
@@ -236,11 +264,13 @@ class CPEL_Floating_Lang_Switcher_Frontend
         // Process and format each language
         foreach ( $raw_languages as $lang ) {
             $lang_data = [
-                'code'       => $lang['slug'],
-                'name'       => $this->get_language_name($lang, $layout['languageNames']),
-                'url'        => $lang['url'],
-                'flag'       => $this->get_plugin_flag_url($lang['flag'] ?? ''),
-                'is_current' => $lang['slug'] === $current_lang,
+                'code'         => $lang['slug'],
+                'full_name'    => $lang['name'],
+                'desktop_name' => $this->get_language_name($lang, $desktop['languageNames']),
+                'mobile_name'  => $this->get_language_name($lang, $mobile['languageNames']),
+                'url'          => $lang['url'],
+                'flag'         => $this->get_plugin_flag_url($lang['flag'] ?? ''),
+                'is_current'   => $lang['slug'] === $current_lang,
             ];
             
             // Put current language first in the array for proper display order
@@ -295,31 +325,18 @@ class CPEL_Floating_Lang_Switcher_Frontend
     /**
      * Build Switcher Styles
      *
-     * Generates inline CSS custom properties for the switcher based on
-     * configuration settings.
+     * Generates inline CSS custom properties for the switcher. Layout values are
+     * printed for desktop and mobile; the stylesheet uses the mobile ones below 768px.
      *
      * @since  2.5.5
-     * @param  array $config Switcher configuration
-     * @param  array $layout Layout configuration for current viewport
+     * @param  array $config  Switcher configuration
+     * @param  array $desktop Desktop layout configuration
+     * @param  array $mobile  Mobile layout configuration
      * @return string CSS custom properties as inline style string
      */
-    private function build_switcher_styles( $config, $layout )
+    private function build_switcher_styles( $config, $desktop, $mobile )
     {
-        $position = $layout['position'];
         $is_large = $config['size'] === 'large';
-        
-        // Parse position string into vertical and horizontal components
-        $position_parts = explode('-', $position);
-        $vertical       = $position_parts[0] ?? 'bottom';
-        $horizontal     = $position_parts[1] ?? 'right';
-        
-        // Build position CSS variables
-        $position_vars = [
-            '--bottom' => $vertical === 'bottom' ? '0px' : 'auto',
-            '--top'    => $vertical === 'top' ? '0px' : 'auto',
-            '--right'  => $horizontal === 'right' ? '10%' : 'auto',
-            '--left'   => $horizontal === 'left' ? '10%' : 'auto',
-        ];
         
         // Merge all CSS custom properties
         $vars = array_merge(
@@ -329,16 +346,17 @@ class CPEL_Floating_Lang_Switcher_Frontend
             '--text'                => $config['textColor'],
             '--text-hover'          => $config['textHoverColor'],
             '--border-color'        => $config['borderColor'],
-            '--border-width'        => $config['borderWidth'] . 'px',
+            '--border-width'        => absint($config['borderWidth']) . 'px',
             '--border-radius'       => $this->build_radius($config['borderRadius']),
-            '--flag-radius'         => "{$config['flagRadius']}px",
+            '--flag-radius'         => absint($config['flagRadius']) . 'px',
             '--flag-size'           => $is_large ? '20px' : '18px',
             '--aspect-ratio'        => $config['flagShape'] === 'rect' ? '4/3' : '1',
             '--font-size'           => $is_large ? '16px' : '14px',
-            '--switcher-width'      => $layout['width'] === 'custom' ? "{$layout['customWidth']}px" : 'auto',
-            '--switcher-padding'    => $layout['padding'] === 'custom' ? "{$layout['customPadding']}px" : '0',
             '--transition-duration' => $config['enableTransitions'] ? '0.2s' : '0s',
-            ], $position_vars 
+            ],
+            // Distance from the left or right edge: 10% on desktop, 5vw on mobile
+            $this->build_layout_vars('desktop', $desktop, '10%'),
+            $this->build_layout_vars('mobile', $mobile, '5vw')
         );
 
         // Build inline style string from CSS variables
@@ -350,6 +368,51 @@ class CPEL_Floating_Lang_Switcher_Frontend
         }
         
         return implode(';', $style_pairs);
+    }
+
+    /**
+     * Build Layout Variables
+     *
+     * CSS custom properties for the position, width and padding of one device.
+     *
+     * @since  2.7.0
+     * @param  string $device desktop or mobile
+     * @param  array  $layout Layout configuration
+     * @param  string $edge   Distance from the left or right edge
+     * @return array CSS custom properties
+     */
+    private function build_layout_vars( $device, $layout, $edge )
+    {
+        list( $vertical, $horizontal ) = $this->get_position_parts($layout);
+        $prefix = '--cpel-' . $device . '-';
+
+        return [
+            $prefix . 'top'     => $vertical === 'top' ? '0px' : 'auto',
+            $prefix . 'bottom'  => $vertical === 'bottom' ? '0px' : 'auto',
+            $prefix . 'right'   => $horizontal === 'right' ? $edge : 'auto',
+            $prefix . 'left'    => $horizontal === 'left' ? $edge : 'auto',
+            $prefix . 'width'   => $layout['width'] === 'custom' ? absint($layout['customWidth']) . 'px' : 'auto',
+            $prefix . 'padding' => $layout['padding'] === 'custom' ? absint($layout['customPadding']) . 'px' : '0',
+        ];
+    }
+
+    /**
+     * Get Position Parts
+     *
+     * Splits a position such as bottom-right into its vertical and horizontal part.
+     *
+     * @since  2.7.0
+     * @param  array $layout Layout configuration
+     * @return array Vertical (top or bottom) and horizontal (left or right) part
+     */
+    private function get_position_parts( $layout )
+    {
+        $parts = explode('-', (string) $layout['position']);
+
+        return [
+            in_array($parts[0], [ 'top', 'bottom' ], true) ? $parts[0] : 'bottom',
+            in_array($parts[1] ?? '', [ 'left', 'right' ], true) ? $parts[1] : 'right',
+        ];
     }
     
     /**
@@ -378,11 +441,12 @@ class CPEL_Floating_Lang_Switcher_Frontend
     /**
      * Render Switcher HTML
      *
-     * Outputs the complete HTML markup for the language switcher.
+     * Outputs the complete HTML markup for the language switcher. Desktop and
+     * mobile settings are data attributes, so CSS and JS pick them by screen width.
      *
      * @since 2.5.6
      */
-    private function render_switcher_html( $languages, $config, $layout, $styles, $position_class, $is_dropdown )
+    private function render_switcher_html( $languages, $desktop, $mobile, $styles, $is_dropdown, $config )
     {
         $current = $languages[0] ?? null;
         $others  = array_slice($languages, 1);
@@ -391,25 +455,36 @@ class CPEL_Floating_Lang_Switcher_Frontend
             return;
         }
         
-        $flag_position   = $layout['flagIconPosition'];
-        $all_lang_names  = array_map(
-            function ( $lang ) {
-                return $lang['name']; 
-            }, $languages
-        );
-        $lang_names_json = esc_attr(json_encode($all_lang_names));
+        $desktop_vertical = $this->get_position_parts($desktop)[0];
+        $mobile_vertical  = $this->get_position_parts($mobile)[0];
+        $flag_positions   = [ 'before', 'after', 'hide' ];
+        $open_on          = [ 'hover', 'click' ];
+        $data             = [
+            'data-cpel-desktop-vertical' => $desktop_vertical,
+            'data-cpel-mobile-vertical'  => $mobile_vertical,
+            'data-cpel-desktop-flag'     => in_array($desktop['flagIconPosition'], $flag_positions, true) ? $desktop['flagIconPosition'] : 'before',
+            'data-cpel-mobile-flag'      => in_array($mobile['flagIconPosition'], $flag_positions, true) ? $mobile['flagIconPosition'] : 'before',
+            'data-cpel-desktop-open-on'  => in_array($desktop['openOn'], $open_on, true) ? $desktop['openOn'] : 'hover',
+            'data-cpel-mobile-open-on'   => in_array($mobile['openOn'], $open_on, true) ? $mobile['openOn'] : 'click',
+        ];
+        // Kept for custom CSS written for older versions; follows the desktop layout
+        $position_class = 'top' === $desktop_vertical ? 'cpel-switcher-position-top' : 'cpel-switcher-position-bottom';
         ?>
        <nav class="cpel-language-switcher cpel-floating-switcher <?php echo $is_dropdown ? 'cpel-ls-dropdown ' : 'cpel-ls-inline '; echo esc_attr($position_class); ?>"
      style="<?php echo esc_attr($styles); ?>"
      role="navigation"
      aria-label="<?php esc_attr_e('Website language selector', 'connect-polylang-elementor'); ?>"
-     data-lang-names="<?php echo esc_attr($lang_names_json); ?>"
+            <?php
+            foreach ( $data as $attr => $value ) {
+                echo ' ' . esc_attr($attr) . '="' . esc_attr($value) . '"';
+            }
+            ?>
      data-no-translation>
             
             <?php if ($is_dropdown ) : ?>
                 <div class="cpel-language-switcher-inner">
                     <?php 
-                    $this->render_language_item($current, true, $flag_position, $config); 
+                    $this->render_language_item($current, true, $config); 
                     ?>
                     
                     <?php if (! empty($others) ) : ?>
@@ -419,7 +494,7 @@ class CPEL_Floating_Lang_Switcher_Frontend
                              hidden
                              inert>
                             <?php foreach ( $others as $lang ) : ?>
-                                <?php $this->render_language_item($lang, false, $flag_position, $config); ?>
+                                <?php $this->render_language_item($lang, false, $config); ?>
                             <?php endforeach; ?>
                         </div>
                     <?php endif; ?>
@@ -428,7 +503,7 @@ class CPEL_Floating_Lang_Switcher_Frontend
                 <div class="cpel-language-switcher-inner">
                     <?php 
                     foreach ( $languages as $lang ) :
-                        $this->render_language_item($lang, false, $flag_position, $config, $lang['is_current']);
+                        $this->render_language_item($lang, false, $config, $lang['is_current']);
                     endforeach;
                     ?>
                 </div>
@@ -440,11 +515,12 @@ class CPEL_Floating_Lang_Switcher_Frontend
     /**
      * Render Language Item
      *
-     * Outputs HTML for a single language link or button.
+     * Outputs HTML for a single language link or button. The flag is printed
+     * once and placed before or after the name with CSS, per device.
      *
      * @since 2.5.6
      */
-    private function render_language_item( $lang, $as_control, $flag_position, $config, $is_current = false )
+    private function render_language_item( $lang, $as_control, $config, $is_current = false )
     {
         $classes = [ 'cpel-language-item' ];
         
@@ -458,13 +534,23 @@ class CPEL_Floating_Lang_Switcher_Frontend
         
         $tag       = $as_control ? 'div' : 'a';
         $flag_html = $this->get_flag_html($lang, $config);
+
+        // One name when desktop and mobile show the same, else one per device
+        if ($lang['desktop_name'] === $lang['mobile_name'] ) {
+            $names = [ '' => $lang['desktop_name'] ];
+        } else {
+            $names = [
+                'cpel-only-desktop' => $lang['desktop_name'],
+                'cpel-only-mobile'  => $lang['mobile_name'],
+            ];
+        }
         
         ?>
         <<?php echo esc_attr($tag); ?> 
             class="<?php echo esc_attr(implode(' ', $classes)); ?>"
             <?php if ($tag === 'a' ) : ?>
                 href="<?php echo esc_url($lang['url']); ?>"
-                title="<?php echo esc_attr($lang['name']); ?>"
+                title="<?php echo esc_attr($lang['full_name']); ?>"
             <?php else : ?>
                 role="button"
                 tabindex="0"
@@ -473,17 +559,14 @@ class CPEL_Floating_Lang_Switcher_Frontend
             <?php endif; ?>
             data-no-translation>
             
-            <?php if ($flag_position === 'before' && $flag_html ) : ?>
-                <?php echo $flag_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-            <?php endif; ?>
+            <?php echo $flag_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in get_flag_html(). ?>
             
-            <?php if (! empty($lang['name']) ) : ?>
-                <span class="cpel-language-item-name"><?php echo esc_html($lang['name']); ?></span>
-            <?php endif; ?>
+            <?php foreach ( $names as $device_class => $name ) : ?>
+                <?php if ('' !== $name ) : ?>
+                <span class="<?php echo esc_attr(trim('cpel-language-item-name ' . $device_class)); ?>"><?php echo esc_html($name); ?></span>
+                <?php endif; ?>
+            <?php endforeach; ?>
             
-            <?php if ($flag_position === 'after' && $flag_html ) : ?>
-                <?php echo $flag_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-            <?php endif; ?>
             <?php if ($as_control ) : ?>
             <svg class="cpel-dropdown-arrow" width="12" height="8" viewBox="0 0 12 8" fill="none" aria-hidden="true">
                 <path d="M1 6.5L6 1.5L11 6.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -517,7 +600,7 @@ class CPEL_Floating_Lang_Switcher_Frontend
             '<img src="%s" class="cpel-flag-image %s" alt="%s" loading="lazy" decoding="async" />',
             esc_url($lang['flag']),
             esc_attr($shape_class),
-            esc_attr($lang['name'])
+            esc_attr($lang['full_name'])
         );
     }
 }

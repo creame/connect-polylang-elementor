@@ -40,10 +40,10 @@ class CPEL_Polylang_Addons
     public function show_plugins()
     {
         add_action('admin_menu', array($this, 'init_plugins_dashboard_page'), 10);
-        add_action('wp_ajax_cpel_plugins_activate_'. CPEL_BASENAME, array($this, 'cpel_plugins_activate'));
         add_action('admin_enqueue_scripts', array($this,'enqueue_required_scripts'));
         add_action('admin_head', array($this, 'remove_admin_notices'), 1);
         add_action('admin_post_cpel_set_default_language_elementor_library', array($this, 'handle_set_default_language_elementor_library'));
+        add_action('admin_post_cpel_save_editor_domain', array($this, 'handle_save_editor_domain'));
         add_action('wp_ajax_cpel_ajax_set_default_language_elementor_library', array($this, 'ajax_handle_set_default_language_elementor_library'));
     }
 
@@ -69,42 +69,6 @@ class CPEL_Polylang_Addons
             remove_all_actions('all_admin_notices');
         }
     }
-
-    /**
-     * Handle ajax request for activating plugin from dashboard
-     */
-    public function cpel_plugins_activate()
-    {
-        if(current_user_can('activate_plugins')) {
-                   
-            $plugin_slug = isset($_POST['polylang_activate_slug']) ? sanitize_text_field(wp_unslash($_POST['polylang_activate_slug'])) : '';
-                
-            $wp_nonce = 'polylang-plugins-activate-' . $plugin_slug ;
-            if(!empty($plugin_slug)) {
-                if (! check_ajax_referer($wp_nonce, 'wp_nonce', false) ) {
-                    wp_send_json_error('Invalid security token sent.');
-                    wp_die();
-                }
-                    $pluginBase = ( isset($_POST['polylang_activate_pluginbase']) && !empty($_POST['polylang_activate_pluginbase']) )? sanitize_text_field(wp_unslash($_POST['polylang_activate_pluginbase'])) : null;
-                
-                    $plugin_base_arr=explode("/", $pluginBase);
-                if(isset($plugin_base_arr[0]) && $plugin_base_arr[0]==$plugin_slug ) {
-                    activate_plugin($pluginBase, '', false, true);
-                  
-                }else{
-                    wp_send_json_error('Something wrong with plugin path.');
-                    wp_die();
-                }
-            }else{
-                 wp_send_json_error('Plugin slug is missing.');
-                 wp_die();  
-            }
-        }else{
-            wp_send_json_error('You have no permission to do this action.');
-            wp_die();  
-        }
-    }
-
 
     /**
      * Initialize the main dashboard page for all plugins
@@ -138,21 +102,27 @@ class CPEL_Polylang_Addons
                echo '<div class="cpel-dashboard-header">';
                    echo '<div class="cpel-header-content">';
                    echo '<div class="cpel-header-logo">';
-                   echo '<img src="' . esc_url(CPEL_Helpers::get_plugin_url() . 'admin/dashboard/assets/images/connect-polylang-icon.png') . '" alt="Connect Polylang for Elementor" />';
+                   echo '<img src="' . esc_url(CPEL_Helpers::get_plugin_url() . 'admin/dashboard/assets/images/connect-polylang-icon.png') . '" alt="' . esc_attr__('Connect Polylang for Elementor', 'connect-polylang-elementor') . '" />';
                    echo '<h1 class="cpel-header-title">' . esc_html__('Connect Polylang for Elementor', 'connect-polylang-elementor') . '</h1>';
                echo '</div>';
                echo '<div class="cpel-header-actions">';
-                   echo '<a href="' . esc_url('https://wordpress.org/support/plugin/connect-polylang-elementor/#new-topic-0') . '" class="button button-secondary" target="_blank">' . esc_html__('Get Support', 'connect-polylang-elementor') . '</a>';
-                   echo '<a href="' . esc_url('https://docs.coolplugins.net/doc/connect-polylang-for-elementor/?ref=creame&utm_source=cpel_plugin&utm_medium=inside&utm_campaign=docs&utm_content=dashboard_header') . '" class="button button-secondary" target="_blank">' . esc_html__('Documentation', 'connect-polylang-elementor') . '</a>';
-                   echo '<a href="' . esc_url('https://wordpress.org/support/plugin/connect-polylang-elementor/reviews/#new-post') . '" class="button button-primary" target="_blank">' . esc_html__('★★★★★ Rate Now', 'connect-polylang-elementor') . '</a>';
+                   $this->render_header_button( 'https://wordpress.org/support/plugin/connect-polylang-elementor/#new-topic-0', __( 'Get Support', 'connect-polylang-elementor' ), 'button-secondary' );
+                   $this->render_header_button( 'https://docs.coolplugins.net/doc/connect-polylang-for-elementor/?ref=creame&utm_source=cpel_plugin&utm_medium=inside&utm_campaign=docs&utm_content=dashboard_header', __( 'Documentation', 'connect-polylang-elementor' ), 'button-secondary' );
+                   $this->render_header_button( 'https://wordpress.org/support/plugin/connect-polylang-elementor/reviews/#new-post', __( 'Rate Now', 'connect-polylang-elementor' ), 'button-primary' );
                echo '</div>';
            echo '</div>';
         echo '</div>';
-                
+
+        // The "Active" badge follows the saved floater setting; the settings app updates it after a save.
+        $floater_config  = get_option( 'cpel_floating_switcher_config', array() );
+        $floater_enabled = is_array( $floater_config ) && ! empty( $floater_config['enabled'] );
+
         // Navigation Tabs - Get Started and Floating Switcher
         echo '<h2 class="nav-tab-wrapper">';
            echo '<a href="?page=cpel-get-started&tab=getting-started" class="nav-tab ' . ($current_tab == 'getting-started' ? 'nav-tab-active' : '') . '">' . esc_html__('Get Started', 'connect-polylang-elementor') . '</a>';
-           echo '<a href="?page=cpel-get-started&tab=floating-switcher" class="nav-tab ' . ($current_tab == 'floating-switcher' ? 'nav-tab-active' : '') . '">' . esc_html__('Floating Language Switcher', 'connect-polylang-elementor') . '</a>';
+           echo '<a href="?page=cpel-get-started&tab=floating-switcher" class="nav-tab ' . ($current_tab == 'floating-switcher' ? 'nav-tab-active' : '') . '">' . esc_html__('Floating Language Switcher', 'connect-polylang-elementor');
+               echo '<span class="cpel-tab-badge" data-cpel-floater-badge' . ( $floater_enabled ? '' : ' hidden' ) . '>' . esc_html__( 'Active', 'connect-polylang-elementor' ) . '</span>';
+           echo '</a>';
         echo '</h2>';
                 
         // Tab Content
@@ -166,6 +136,27 @@ class CPEL_Polylang_Addons
         echo '</div>'; 
     }
             
+    /**
+     * Print a header button. The aria-label keeps the stars that CSS adds to the Rate Now button out of its spoken name.
+     *
+     * @since 2.7.0
+     *
+     * @param string $url   Link URL.
+     * @param string $label Button text.
+     * @param string $style Button class: button-primary or button-secondary.
+     * @return void
+     */
+    private function render_header_button( $url, $label, $style )
+    {
+        printf(
+            '<a href="%1$s" class="button %2$s cpel-header-button" target="_blank" rel="noopener noreferrer" aria-label="%3$s">%4$s</a>',
+            esc_url( $url ),
+            esc_attr( $style ),
+            esc_attr( $label ),
+            esc_html( $label )
+        );
+    }
+
     /**
      * Get started content
      */
@@ -182,13 +173,21 @@ class CPEL_Polylang_Addons
         // Check Polylang
         $cpel_languages = function_exists('pll_languages_list') ? pll_languages_list() : [];
                 
-        if (empty($cpel_languages) ) :
+        // The switcher needs at least two languages.
+        if (count($cpel_languages) < 2 ) :
+            $cpel_notice_title = empty($cpel_languages)
+                ? __('No languages configured!', 'connect-polylang-elementor')
+                : __('Only one language configured!', 'connect-polylang-elementor');
             ?>
-                <div class="notice notice-warning">
-                    <p>
-                        <strong><?php echo esc_html__('No languages configured!', 'connect-polylang-elementor'); ?></strong><br>
-               <?php echo esc_html__('Please configure at least two languages in Polylang settings.', 'connect-polylang-elementor'); ?>
-                    </p>
+                <div class="cpel-language-notice">
+                    <span class="cpel-language-notice__icon dashicons dashicons-translation" aria-hidden="true"></span>
+                    <div class="cpel-language-notice__content">
+                        <p class="cpel-language-notice__title"><?php echo esc_html($cpel_notice_title); ?></p>
+                        <p class="cpel-language-notice__text"><?php echo esc_html__('Please configure at least two languages in Polylang settings.', 'connect-polylang-elementor'); ?></p>
+                    </div>
+                    <?php if (function_exists('pll_languages_list') ) : ?>
+                        <a href="<?php echo esc_url(admin_url('admin.php?page=mlang')); ?>" class="button button-primary cpel-language-notice__button"><?php echo esc_html__('Add Languages', 'connect-polylang-elementor'); ?></a>
+                    <?php endif; ?>
                 </div>
             <?php 
         endif;
@@ -229,7 +228,7 @@ class CPEL_Polylang_Addons
         }
         
         // 2. Check if the notice will be shown (for both CSS and JS)
-        $show_notice = $this->should_show_autopoly_notice($screen);
+        $show_notice = $this->should_show_autopoly_notice();
         if ($show_notice) {
             $should_load_css = true;
         }
@@ -255,6 +254,7 @@ class CPEL_Polylang_Addons
                 CPEL_PLUGIN_VERSION,
                 true
             );
+            wp_localize_script('cpel-autopoly-helper', 'cpelAutoPolyHelper', CPEL_Helpers::get_autopoly_helper_strings());
         }
 
         // Get Started page: Apply Now button (AJAX + fade out)
@@ -282,11 +282,11 @@ class CPEL_Polylang_Addons
      * @return void
      */
     public function handle_set_default_language_elementor_library() {
+        check_admin_referer( 'cpel_set_default_language_elementor_library', '_wpnonce_cpel_set_default_language_elementor_library' );
+
         if ( ! current_user_can( 'manage_options' ) ) {
             wp_die( esc_html__( 'You are not allowed to perform this action.', 'connect-polylang-elementor' ) );
         }
-
-        check_admin_referer( 'cpel_set_default_language_elementor_library', '_wpnonce_cpel_set_default_language_elementor_library' );
 
         $status = $this->process_set_default_language_elementor_library();
         wp_safe_redirect( admin_url( 'admin.php?page=cpel-get-started&cpel_lang_set=' . $status ) );
@@ -300,20 +300,43 @@ class CPEL_Polylang_Addons
      * @return void
      */
     public function ajax_handle_set_default_language_elementor_library() {
+        check_ajax_referer( 'cpel_set_default_language_elementor_library', '_wpnonce_cpel_set_default_language_elementor_library' );
+
         if ( ! current_user_can( 'manage_options' ) ) {
             wp_send_json_error( array( 'message' => __( 'You are not allowed to perform this action.', 'connect-polylang-elementor' ) ) );
         }
-
-        check_ajax_referer( 'cpel_set_default_language_elementor_library', '_wpnonce_cpel_set_default_language_elementor_library' );
 
         $status = $this->process_set_default_language_elementor_library();
         wp_send_json_success( array( 'status' => $status ) );
     }
 
     /**
+     * Save the "main admin domain" setting of the Elementor editor.
+     *
+     * @since 2.7.0
+     *
+     * @return void
+     */
+    public function handle_save_editor_domain() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( esc_html__( 'You are not allowed to perform this action.', 'connect-polylang-elementor' ), '', array( 'response' => 403 ) );
+        }
+
+        check_admin_referer( 'cpel_save_editor_domain' );
+
+        update_option( 'cpel_editor_main_domain', isset( $_POST['cpel_editor_main_domain'] ) ? '1' : '0' );
+
+        wp_safe_redirect( admin_url( 'admin.php?page=cpel-get-started&cpel_editor_domain=saved#cpel-editor-domain' ) );
+        exit;
+    }
+
+    /**
      * Process assigning default Polylang language to Elementor templates.
      *
-     * @return int 0 on failure, 1 on success (updated), 2 when nothing to update.
+     * At most 10 batches of 200 per request, so large sites stay within time and memory limits.
+     *
+     * @return int 0 on failure, 1 on success (all done), 2 when nothing to update,
+     *             3 when this request assigned some and more are left (call again).
      */
     private function process_set_default_language_elementor_library() {
         if ( ! function_exists( 'PLL' ) || ! function_exists( 'pll_get_post_language' ) ) {
@@ -327,69 +350,46 @@ class CPEL_Polylang_Addons
             return 0;
         }
 
-        $query = new \WP_Query(
-            array(
-                'post_type'      => 'elementor_library',
-                'post_status'    => 'any',
-                'posts_per_page' => -1,
-                'fields'         => 'ids',
-            )
-        );
-
-        $ids = array();
-
-        if ( $query->posts ) {
-            foreach ( $query->posts as $post_id ) {
-                if ( ! pll_get_post_language( $post_id ) ) {
-                    $ids[] = $post_id;
-                }
+        // Batches of 200: assigned templates drop out of the next query.
+        $updated  = false;
+        $stuck    = false;
+        $previous = array();
+        for ( $batch = 0; $batch < 10; $batch++ ) {
+            $ids = CPEL_Helpers::get_templates_without_language( 200 );
+            if ( empty( $ids ) ) {
+                break;
             }
-        }
-
-        if ( ! empty( $ids ) ) {
+            // The same batch came back: the language could not be set.
+            if ( $ids === $previous ) {
+                $stuck = true;
+                break;
+            }
             $model->post->set_language_in_mass( $ids, $lang );
-            return 1;
+            $updated  = true;
+            $previous = $ids;
         }
 
-        return 2; // Nothing to update.
+        if ( ! CPEL_Helpers::get_templates_without_language( 1 ) ) {
+            return $updated ? 1 : 2; // 2: nothing to update.
+        }
+
+        // Some are left: 3 asks the caller to run again; 0 when nothing could be assigned.
+        return ( $updated && ! $stuck ) ? 3 : 0;
     }
     /**
-     * Check if AutoPoly notice should be shown
-     * Replicates logic from CPEL_AutoPoly_Notice::should_display_notice()
-     * 
-     * @param object $screen Current admin screen
+     * Check if AutoPoly notice should be shown, so its CSS and JS load only then.
+     * Uses the notice class itself, so the rules (capability, dismissed, screens) stay in one place.
+     *
      * @return bool
      */
-    private function should_show_autopoly_notice($screen)
-    { 
-        // Check if user already dismissed this notice
-        $user_id = get_current_user_id();
-        $dismissed = get_user_meta($user_id, 'cpel_autopoly_notice_dismissed', true);
-        if ($dismissed === '1') {
+    private function should_show_autopoly_notice()
+    {
+        if (! class_exists(__NAMESPACE__ . '\\CPEL_AutoPoly_Notice') ) {
             return false;
         }
-        
-        // Check if AutoPoly is already active
-        $status = CPEL_Helpers::get_autopoly_status();
-        if ($status['active']) {
-            return false;
-        }
-        
-        // Check if we're on target pages
-        $show_on_screens = [
-            'edit-elementor_library',
-            'plugins',
-        ];
-        
-        // Check for Polylang pages (contain mlang) or target screens
-        if (strpos($screen->id, 'mlang') !== false  
-            || strpos($screen->base, 'mlang') !== false 
-            || in_array($screen->id, $show_on_screens, true)) {
-            return true;
-        }
-        
-        return false;
-    }   
+
+        return CPEL_AutoPoly_Notice::get_instance()->should_display_notice();
+    }
 
 }
 
