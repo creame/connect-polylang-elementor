@@ -12,6 +12,25 @@ class ConnectPlugins {
 	use \ConnectPolylangElementor\Util\Singleton;
 
 	/**
+	 * Kit meta keys of Elementor v4 Global Classes and Variables, shared by all kit translations.
+	 *
+	 * @since 2.7.0
+	 *
+	 * @var string[]
+	 */
+	const SHARED_KIT_META_KEYS = array(
+		'_elementor_global_classes_post_ids',
+		'_elementor_global_classes_order',
+		'_elementor_global_classes_order_preview',
+		'_elementor_global_classes_labels',
+		'_elementor_global_classes_labels_preview',
+		'_elementor_global_classes',
+		'_elementor_global_classes_preview',
+		'_elementor_global_classes_sync_to_v3',
+		'_elementor_global_variables',
+	);
+
+	/**
 	 * Current template ID.
 	 *
 	 * @var int|null
@@ -40,14 +59,22 @@ class ConnectPlugins {
 		add_filter( 'elementor/theme/get_location_templates/condition_sub_id', array( $this, 'condition_sub_id_translation' ), 10, 2 );
 
 		// Shortcode [elementor-template] translate 'template_id'.
-		add_filter( 'pre_do_shortcode_tag', array( $this, 'shortcode_template_translate' ), 10, 3 );
+		add_filter( 'pre_do_shortcode_tag', array( $this, 'shortcode_template_translate' ), 10, 4 );
 		// Widget Template translate 'template_id'.
 		add_action( 'elementor/frontend/widget/before_render', array( $this, 'widget_template_translate' ) );
+		// Loop Grid and Loop Carousel templates and Popup dynamic tags.
+		add_action( 'elementor/frontend/before_render', array( $this, 'element_translate_ids' ), 1 );
+		add_action( 'elementor/theme/before_do_popup', array( $this, 'popup_location_translate' ) );
 		// WordPress Widget "Elementor Library" translate 'template_id'.
 		add_filter( 'widget_display_callback', array( $this, 'wp_widget_template_translate' ), 10, 2 );
 
 		// Elementor Kit template loading.
 		add_filter( 'option_elementor_active_kit', array( $this, 'elementor_kit_translation' ) );
+		// Global Classes and Variables (Elementor v4) are shared by all Kit translations.
+		add_filter( 'get_post_metadata', array( $this, 'shared_kit_meta_get' ), 10, 4 );
+		add_filter( 'update_post_metadata', array( $this, 'shared_kit_meta_update' ), 10, 5 );
+		add_filter( 'add_post_metadata', array( $this, 'shared_kit_meta_add' ), 10, 5 );
+		add_filter( 'delete_post_metadata', array( $this, 'shared_kit_meta_delete' ), 10, 5 );
 
 		// Fix home_url() for site-url Dynamic Tag and Search Form widget.
 		add_filter( 'pll_home_url_white_list', array( $this, 'elementor_home_url_white_list' ) );
@@ -398,13 +425,17 @@ class ConnectPlugins {
 	 *
 	 * @since  2.0.0
 	 *
-	 * @param  array $value array of theme builder conditions.
-	 * @return array  filtered array
+	 * @param mixed $value Theme builder conditions.
+	 * @return mixed Filtered conditions or the unchanged non-array value.
 	 */
 	public function theme_builder_conditions_remove_empty( $value ) {
 
+		if ( ! is_array( $value ) ) {
+			return $value;
+		}
+
 		foreach ( $value as $location => $items ) {
-			$value[ $location ] = array_filter( $items );
+			$value[ $location ] = is_array( $items ) ? array_filter( $items ) : $items;
 		}
 
 		return array_filter( $value );
@@ -421,9 +452,11 @@ class ConnectPlugins {
 	 * @param  mixed  $false false or string with bypass output.
 	 * @param  string $tag   shortcode tag.
 	 * @param  array  $attr  shortcode attributes.
+	 * @param  array  $m     Regular expression match array from do_shortcode_tag().
 	 * @return false|string  false or string with bypass output
 	 */
-	public function shortcode_template_translate( $false, $tag, $attr ) {
+	public function shortcode_template_translate( $false, $tag, $attr, $m = array() ) {
+		global $shortcode_tags;
 
 		if ( 'elementor-template' !== $tag ) {
 			return $false;
@@ -440,15 +473,20 @@ class ConnectPlugins {
 				$attr['id'] = pll_get_post( $id ) ?: $id; //phpcs:ignore WordPress.PHP.DisallowShortTernary
 			}
 		}
-		// Skip next call.
-		$attr['skip'] = 1;
-
-		$output = '';
-		foreach ( $attr as $key => $val ) {
-			$output .= ' ' . esc_attr( sanitize_key( $key ) ) . '="' . esc_attr( $val ) . '"';
+		if ( ! isset( $shortcode_tags[ $tag ] ) || ! is_callable( $shortcode_tags[ $tag ] ) ) {
+			return $false;
 		}
 
-		return do_shortcode( '[elementor-template' . $output . ']' );
+		// Call the original shortcode callback with the translated id, the same way do_shortcode_tag() does.
+		// Rebuilding the shortcode as text and parsing it again could change the attributes.
+		$attr    = is_array( $attr ) ? $attr : array();
+		$content = isset( $m[5] ) ? $m[5] : null;
+		$before  = isset( $m[1] ) ? $m[1] : '';
+		$after   = isset( $m[6] ) ? $m[6] : '';
+		$output  = $before . call_user_func( $shortcode_tags[ $tag ], $attr, $content, $tag ) . $after;
+
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Reapply the core filter skipped when pre_do_shortcode_tag returns early.
+		return apply_filters( 'do_shortcode_tag', $output, $tag, $attr, $m );
 
 	}
 
@@ -475,17 +513,207 @@ class ConnectPlugins {
 	}
 
 	/**
+	 * Translate template and popup IDs of an element right before it is rendered.
+	 *
+	 * - Loop Grid and Loop Carousel: loop item template and Alternate Templates.
+	 * - Popup dynamic tag (for example a button link): the popup to open.
+	 *
+	 * Runs at render time, not on the saved data, so Elementor's element cache keeps the
+	 * original IDs and every visitor gets the template or popup of their own language.
+	 *
+	 * @since  2.7.0
+	 *
+	 * @param  \Elementor\Element_Base $element Element about to be rendered.
+	 * @return void
+	 */
+	public function element_translate_ids( $element ) {
+
+		$settings = $element->get_settings();
+
+		if ( ! is_array( $settings ) || ! $settings ) {
+			return;
+		}
+
+		$translated = $settings;
+
+		if ( in_array( $element->get_name(), array( 'loop-grid', 'loop-carousel' ), true ) ) {
+			$translated = $this->translate_loop_templates( $translated );
+		}
+
+		$translated = $this->translate_popup_tags( $translated );
+
+		if ( $translated === $settings ) {
+			return;
+		}
+
+		foreach ( $translated as $key => $value ) {
+			if ( ! array_key_exists( $key, $settings ) || $value !== $settings[ $key ] ) {
+				$element->set_settings( $key, $value );
+			}
+		}
+
+		// Elementor caches the parsed settings before this hook. Drop them so the new IDs are used.
+		if ( method_exists( $element, 'reset_render_state' ) ) {
+			$element->reset_render_state();
+		}
+
+	}
+
+	/**
+	 * Swap queued popups of another language for their translation before popups are printed.
+	 *
+	 * Elementor Pro also adds every popup it finds in the saved page data to the page,
+	 * so without this a translated page would print the original popup as well.
+	 *
+	 * @since  2.7.0
+	 *
+	 * @param  \ElementorPro\Modules\ThemeBuilder\Classes\Locations_Manager $locations_manager Locations manager.
+	 * @return void
+	 */
+	public function popup_location_translate( $locations_manager ) {
+
+		if ( ! method_exists( $locations_manager, 'get_documents_for_location' ) || ! method_exists( $locations_manager, 'remove_doc_from_location' ) ) {
+			return;
+		}
+
+		foreach ( array_keys( $locations_manager->get_documents_for_location( 'popup' ) ) as $popup_id ) {
+			$translation = $this->translate_post_id( $popup_id );
+
+			if ( (string) $popup_id === (string) $translation ) {
+				continue;
+			}
+
+			$locations_manager->remove_doc_from_location( 'popup', $popup_id );
+			$locations_manager->add_doc_to_location( 'popup', absint( $translation ) );
+		}
+
+	}
+
+	/**
+	 * Translate the loop item templates of a Loop Grid or Loop Carousel.
+	 *
+	 * @since  2.7.0
+	 *
+	 * @param  array $settings Widget settings.
+	 * @return array Settings with translated template IDs.
+	 */
+	private function translate_loop_templates( $settings ) {
+
+		if ( ! empty( $settings['template_id'] ) ) {
+			$settings['template_id'] = $this->translate_post_id( $settings['template_id'] );
+		}
+
+		// Other loop item templates shown for some posts (Alternate Templates).
+		if ( ! empty( $settings['alternate_templates'] ) && is_array( $settings['alternate_templates'] ) ) {
+			foreach ( $settings['alternate_templates'] as $key => $alternate ) {
+				if ( is_array( $alternate ) && ! empty( $alternate['template_id'] ) ) {
+					$settings['alternate_templates'][ $key ]['template_id'] = $this->translate_post_id( $alternate['template_id'] );
+				}
+			}
+		}
+
+		return $settings;
+
+	}
+
+	/**
+	 * Get the translation of a template or popup ID in the current language.
+	 *
+	 * @since  2.7.0
+	 *
+	 * @param  int|string $post_id Saved post ID.
+	 * @return int|string Translated ID as a string, or the saved value unchanged when there is no translation.
+	 */
+	private function translate_post_id( $post_id ) {
+
+		$id          = absint( $post_id );
+		$translation = $id ? pll_get_post( $id ) : 0;
+
+		if ( ! $translation || $translation === $id ) {
+			return $post_id;
+		}
+
+		return (string) $translation;
+
+	}
+
+	/**
+	 * Translate the popup ID of Popup dynamic tags, also inside repeater items.
+	 *
+	 * @since  2.7.0
+	 *
+	 * @param  array $settings Element settings, or one repeater item.
+	 * @return array Settings with translated popup IDs.
+	 */
+	private function translate_popup_tags( $settings ) {
+
+		foreach ( $settings as $key => $value ) {
+			if ( '__dynamic__' === $key && is_array( $value ) ) {
+				foreach ( $value as $control => $tag_text ) {
+					// Quick check first: most dynamic tags are not popups.
+					if ( is_string( $tag_text ) && false !== strpos( $tag_text, 'name="popup"' ) ) {
+						$settings['__dynamic__'][ $control ] = $this->translate_popup_tag_text( $tag_text );
+					}
+				}
+			} elseif ( is_array( $value ) ) {
+				$settings[ $key ] = $this->translate_popup_tags( $value );
+			}
+		}
+
+		return $settings;
+
+	}
+
+	/**
+	 * Translate the popup ID in one Popup dynamic tag.
+	 *
+	 * @since  2.7.0
+	 *
+	 * @param  string $tag_text Dynamic tag text, like [elementor-tag id="" name="popup" settings=""].
+	 * @return string Tag text with the translated popup, or unchanged.
+	 */
+	private function translate_popup_tag_text( $tag_text ) {
+
+		if ( empty( \Elementor\Plugin::$instance->dynamic_tags ) ) {
+			return $tag_text;
+		}
+
+		$tag = \Elementor\Plugin::$instance->dynamic_tags->tag_text_to_tag_data( $tag_text );
+
+		if ( ! $tag || 'popup' !== $tag['name'] || ! is_array( $tag['settings'] ) || empty( $tag['settings']['popup'] ) ) {
+			return $tag_text;
+		}
+
+		$popup_id = $this->translate_post_id( $tag['settings']['popup'] );
+
+		if ( $popup_id === $tag['settings']['popup'] ) {
+			return $tag_text;
+		}
+
+		$tag['settings']['popup'] = $popup_id;
+
+		return sprintf(
+			'[%1$s id="%2$s" name="%3$s" settings="%4$s"]',
+			\Elementor\Core\DynamicTags\Manager::TAG_LABEL,
+			$tag['id'],
+			$tag['name'],
+			rawurlencode( wp_json_encode( $tag['settings'], JSON_FORCE_OBJECT ) )
+		);
+
+	}
+
+	/**
 	 * WordPress Widget "Elementor Library" translate 'template_id'
 	 *
 	 * @since  2.4.4
 	 *
-	 * @param  array     $instance
-	 * @param  WP_Widget $widget
-	 * @return array
+	 * @param array|false $instance Widget settings or false to skip display.
+	 * @param WP_Widget   $widget Widget object.
+	 * @return array|false Translated settings or the unchanged display veto.
 	 */
 	public function wp_widget_template_translate( $instance, $widget ) {
 
-		if ( is_a( $widget, 'ElementorPro\Modules\Library\WP_Widgets\Elementor_Library' ) ) {
+		if ( is_array( $instance ) && ! empty( $instance['template_id'] ) && is_a( $widget, 'ElementorPro\Modules\Library\WP_Widgets\Elementor_Library' ) ) {
 			$instance['template_id'] = pll_get_post( absint( $instance['template_id'] ) ) ?: $instance['template_id']; //phpcs:ignore WordPress.PHP.DisallowShortTernary
 		}
 
@@ -514,7 +742,7 @@ class ConnectPlugins {
 			$translation = $post_id ? pll_get_post( $value, pll_get_post_language( $post_id ) ) : null;
 
 		} elseif ( cpel_is_elementor_editor() ) {
-			$post_id     = isset( $_GET['post'] ) ? absint( $_GET['post'] ) : 0;
+			$post_id     = cpel_get_elementor_editor_post_id();
 			$translation = $post_id ? pll_get_post( $value, pll_get_post_language( $post_id ) ) : null;
 
 		} elseif ( ! is_admin() ) {
@@ -537,6 +765,150 @@ class ConnectPlugins {
 		}
 
 		return $value;
+
+	}
+
+	/**
+	 * Get the main Elementor Kit when the post is one of its translations.
+	 *
+	 * The main Kit is the one saved in the 'elementor_active_kit' option.
+	 *
+	 * @since  2.7.0
+	 *
+	 * @param  int    $object_id Post ID.
+	 * @param  string $meta_key  Meta key.
+	 * @return int Main Kit ID, or 0 when the meta is not shared or the post is not a Kit translation.
+	 */
+	private function get_shared_kit_id( $object_id, $meta_key ) {
+
+		// Cheap check first: this runs on every post meta read.
+		if ( ! is_string( $meta_key ) || ! in_array( $meta_key, self::SHARED_KIT_META_KEYS, true ) ) {
+			return 0;
+		}
+
+		$object_id = absint( $object_id );
+
+		if ( ! $object_id || 'elementor_library' !== get_post_type( $object_id ) ) {
+			return 0;
+		}
+
+		// Saved option, without the language switch of elementor_kit_translation().
+		remove_filter( 'option_elementor_active_kit', array( $this, 'elementor_kit_translation' ) );
+		$main_kit_id = absint( get_option( 'elementor_active_kit' ) );
+		add_filter( 'option_elementor_active_kit', array( $this, 'elementor_kit_translation' ) );
+
+		if ( ! $main_kit_id || $main_kit_id === $object_id ) {
+			return 0;
+		}
+
+		$translations = array_map( 'absint', (array) pll_get_post_translations( $main_kit_id ) );
+
+		return in_array( $object_id, $translations, true ) ? $main_kit_id : 0;
+
+	}
+
+	/**
+	 * Read Global Classes and Variables of a Kit translation from the main Kit.
+	 *
+	 * @since  2.7.0
+	 *
+	 * @param  mixed  $value     Short-circuit value, null to read the post's own meta.
+	 * @param  int    $object_id Post ID.
+	 * @param  string $meta_key  Meta key.
+	 * @param  bool   $single    Whether a single value is requested.
+	 * @return mixed
+	 */
+	public function shared_kit_meta_get( $value, $object_id, $meta_key, $single ) {
+
+		$main_kit_id = null === $value ? $this->get_shared_kit_id( $object_id, $meta_key ) : 0;
+
+		if ( ! $main_kit_id ) {
+			return $value;
+		}
+
+		$values = get_post_meta( $main_kit_id, $meta_key, false );
+
+		if ( $single ) {
+			// WordPress returns the first item of the array for a single value.
+			return array( $values ? $values[0] : '' );
+		}
+
+		return $values;
+
+	}
+
+	/**
+	 * Save Global Classes and Variables of a Kit translation to the main Kit.
+	 *
+	 * @since  2.7.0
+	 *
+	 * @param  null|bool $check      Short-circuit value, null to save to the post itself.
+	 * @param  int       $object_id  Post ID.
+	 * @param  string    $meta_key   Meta key.
+	 * @param  mixed     $meta_value Meta value.
+	 * @param  mixed     $prev_value Previous value to replace.
+	 * @return null|bool
+	 */
+	public function shared_kit_meta_update( $check, $object_id, $meta_key, $meta_value, $prev_value ) {
+
+		$main_kit_id = null === $check ? $this->get_shared_kit_id( $object_id, $meta_key ) : 0;
+
+		if ( ! $main_kit_id ) {
+			return $check;
+		}
+
+		// WordPress unslashed the value before this filter, slash it again for update_metadata().
+		return (bool) update_metadata( 'post', $main_kit_id, $meta_key, wp_slash( $meta_value ), wp_slash( $prev_value ) );
+
+	}
+
+	/**
+	 * Add Global Classes and Variables meta of a Kit translation to the main Kit.
+	 *
+	 * @since  2.7.0
+	 *
+	 * @param  null|bool $check      Short-circuit value, null to add to the post itself.
+	 * @param  int       $object_id  Post ID.
+	 * @param  string    $meta_key   Meta key.
+	 * @param  mixed     $meta_value Meta value.
+	 * @param  bool      $unique     Whether the key must be unique.
+	 * @return null|bool
+	 */
+	public function shared_kit_meta_add( $check, $object_id, $meta_key, $meta_value, $unique ) {
+
+		$main_kit_id = null === $check ? $this->get_shared_kit_id( $object_id, $meta_key ) : 0;
+
+		if ( ! $main_kit_id ) {
+			return $check;
+		}
+
+		// WordPress unslashed the value before this filter, slash it again for add_metadata().
+		return (bool) add_metadata( 'post', $main_kit_id, $meta_key, wp_slash( $meta_value ), $unique );
+
+	}
+
+	/**
+	 * Delete Global Classes and Variables meta of a Kit translation from the main Kit.
+	 *
+	 * @since  2.7.0
+	 *
+	 * @param  null|bool $check      Short-circuit value, null to delete from the post itself.
+	 * @param  int       $object_id  Post ID.
+	 * @param  string    $meta_key   Meta key.
+	 * @param  mixed     $meta_value Meta value to delete.
+	 * @param  bool      $delete_all Whether to delete the key from all posts.
+	 * @return null|bool
+	 */
+	public function shared_kit_meta_delete( $check, $object_id, $meta_key, $meta_value, $delete_all ) {
+
+		$main_kit_id = ( null === $check && ! $delete_all ) ? $this->get_shared_kit_id( $object_id, $meta_key ) : 0;
+
+		if ( ! $main_kit_id ) {
+			return $check;
+		}
+
+		// WordPress unslashed the value before this filter, slash it again for delete_metadata().
+		return (bool) delete_metadata( 'post', $main_kit_id, $meta_key, wp_slash( $meta_value ) );
 
 	}
 
@@ -724,10 +1096,12 @@ class ConnectPlugins {
 
 		global $pagenow;
 
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only check of the new translation screen, nothing is saved.
 		return '_elementor_css' === $meta_key && 'post-new.php' === $pagenow
 			&& isset( $_GET['from_post'], $_GET['new_lang'] )
 			&& ! empty( absint( wp_unslash( $_GET['from_post'] ) ) )
 			&& ! empty( sanitize_key( wp_unslash( $_GET['new_lang'] ) ) ) ? false : $null;
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
 	}
 
@@ -852,8 +1226,8 @@ class ConnectPlugins {
 
 		global $typenow, $post;
 
-		// If is post type translatable.
-		if ( pll_is_translated_post_type( $typenow ) ) {
+		// If is post type translatable, and the edited post is known.
+		if ( $post instanceof \WP_Post && pll_is_translated_post_type( $typenow ) ) {
 
 			$languages    = pll_languages_list( array( 'fields' => '' ) );
 			$translations = pll_get_post_translations( $post->ID );
@@ -870,9 +1244,19 @@ class ConnectPlugins {
 						'icon'     => 'eicon-document-file',
 						'title'    => sprintf(
 							'%s — %s',
-							get_the_title( $translation_id ),
+							esc_html( get_the_title( $translation_id ) ),
 							$use_emojis ? cpel_flag_emoji( $language->flag_code ) : $language->name
 						),
+						'callback' => 'function(){}',
+					);
+
+				} elseif ( isset( $translations[ $language->slug ] ) && ! current_user_can( 'edit_post', $translations[ $language->slug ] ) ) {
+
+					// The user cannot open this translation: show only that it exists, without its title or a link.
+					$items[] = array(
+						'name'     => "cpel-{$language->slug}",
+						'icon'     => 'eicon-document-file',
+						'title'    => $use_emojis ? cpel_flag_emoji( $language->flag_code ) . ' ' . $language->name : $language->name,
 						'callback' => 'function(){}',
 					);
 
@@ -890,7 +1274,7 @@ class ConnectPlugins {
 						'icon'  => 'eicon-document-file',
 						'title' => sprintf(
 							'%s — %s',
-							get_the_title( $translation_id ),
+							esc_html( get_the_title( $translation_id ) ),
 							$use_emojis ? cpel_flag_emoji( $language->flag_code ) : $language->name
 						),
 						'type'  => 'link',
@@ -911,7 +1295,9 @@ class ConnectPlugins {
 						'name'  => "cpel-{$language->slug}",
 						'icon'  => 'eicon-plus',
 						'title' => $use_emojis
+							/* translators: %s: Flag emoji of the language. */
 							? sprintf( __( 'Add a translation — %s', 'connect-polylang-elementor' ), cpel_flag_emoji( $language->flag_code ) )
+							/* translators: %s: Language name. */
 							: sprintf( __( 'Add a translation in %s', 'connect-polylang-elementor' ), $language->name ),
 						'type'  => 'link',
 						'link'  => $link,
@@ -927,7 +1313,7 @@ class ConnectPlugins {
 
 			$script = 'jQuery(window).on("elementor:init", () => {
 				window.elementor.on("panel:init", () => {
-					setTimeout(() => { window.elementor.modules.layouts.panel.pages.menu.Menu.groups.add(' . wp_json_encode( $group ) . '); });
+					setTimeout(() => { window.elementor.modules.layouts.panel.pages.menu.Menu.groups.add(' . wp_json_encode( $group, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . '); });
 				});
 			});';
 
@@ -1055,6 +1441,7 @@ class ConnectPlugins {
 				$is_active = 'publish' === $data['status'];
 			}
 
+			/* translators: %s: Language code in capital letters. */
 			$data['instances'] = array( 'cpel' => sprintf( esc_html__( '(from %s)', 'connect-polylang-elementor' ), strtoupper( $language ) ) ) + $instances;
 			$data['isActive']  = $is_active;
 		}
@@ -1072,11 +1459,13 @@ class ConnectPlugins {
 	 */
 	private function fix_url_domain( $url, $post_id ) {
 
-		$current_host = wp_parse_url( pll_current_language( 'home_url' ) ?: trailingslashit( '//' . sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) ), PHP_URL_HOST ); //phpcs:ignore WordPress.PHP.DisallowShortTernary
+		$server_host  = isset( $_SERVER['HTTP_HOST'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) : '';
+		$current_host = wp_parse_url( pll_current_language( 'home_url' ) ?: trailingslashit( '//' . $server_host ), PHP_URL_HOST ); //phpcs:ignore WordPress.PHP.DisallowShortTernary
 		$post_host    = wp_parse_url( pll_get_post_language( $post_id, 'home_url' ), PHP_URL_HOST );
 
-		if ( $current_host !== $post_host ) {
-			$url = str_replace( $current_host, $post_host, $url );
+		if ( $current_host && $post_host && $current_host !== $post_host ) {
+			// Match the whole host: with example.com and es.example.com, a second pass must not give es.es.example.com.
+			$url = preg_replace( '~//' . preg_quote( $current_host, '~' ) . '(?![\w.-])~i', '//' . $post_host, $url );
 		}
 
 		return $url;
@@ -1091,6 +1480,11 @@ class ConnectPlugins {
 	 * @return array
 	 */
 	public function fix_edit_link( $actions, $post ) {
+
+		// The link comes from the document edit URL, already on the main domain.
+		if ( cpel_use_main_editor_domain() ) {
+			return $actions;
+		}
 
 		if ( ! empty( $actions['edit_with_elementor'] ) ) {
 			// $actions['edit']                = $this->fix_url_domain( $actions['edit'], $post->ID );
@@ -1110,6 +1504,10 @@ class ConnectPlugins {
 	 */
 	public function fix_elementor_edit_link( $url, $document ) {
 
+		if ( cpel_use_main_editor_domain() ) {
+			return cpel_url_to_main_admin_domain( $url );
+		}
+
 		return $this->fix_url_domain( $url, $document->get_main_id() );
 
 	}
@@ -1123,15 +1521,16 @@ class ConnectPlugins {
 	 */
 	public function register_language_switcher_controls( $document ) {
 
-		global $typenow, $post;
-
-		// Exit if is not translatable.
-		if ( ! pll_is_translated_post_type( $typenow ) ) {
+		// The Languages panel is only shown in the Elementor editor (admin page or its AJAX), never on the front end.
+		if ( ! is_admin() && ! wp_doing_ajax() ) {
 			return;
 		}
 
-		// Get the current post ID being edited in Elementor.
-		$post_id = $post->ID;
+		// The post of this document; the global $post is not set on every screen. Site Settings (kit) has no Languages section.
+		$post_id = absint( $document->get_main_id() );
+		if ( ! $post_id || 'kit' === $document::get_type() || ! pll_is_translated_post_type( get_post_type( $post_id ) ) ) {
+			return;
+		}
 
 		// Retrieve available languages from Polylang.
 		$languages    = pll_languages_list( array( 'fields' => '' ) );
@@ -1165,7 +1564,10 @@ class ConnectPlugins {
 				$lang_parts['icon'] = '<i class="eicon-document-file"></i>';
 				$lang_parts['text'] = '<span class="text">' . esc_html( get_the_title( $translation_id ) ) . '</span>';
 
-				if ( $translation_id === $post_id ) {
+				if ( $translation_id !== $post_id && ! current_user_can( 'edit_post', $translation_id ) ) {
+					// The user cannot open this translation: show only the language, without its title or a link.
+					$lang_parts['text'] = '<span class="text">' . esc_html( $language->name ) . '</span>';
+				} elseif ( $translation_id === $post_id ) {
 					$lang_parts['class'] .= ' current';
 				} else {
 					// Get edit link for the translated post.
@@ -1191,13 +1593,14 @@ class ConnectPlugins {
 				$lang_parts['class'] .= ' add-new';
 				$lang_parts['icon']   = '<i class="eicon-plus"></i>';
 				$lang_parts['href']   = $create_link;
+				/* translators: %s: Language name. */
 				$lang_parts['text']   = '<span class="text">' . sprintf( esc_html__( 'Add a translation in %s', 'connect-polylang-elementor' ), strtolower( esc_html( $language->name ) ) ) . '</span>';
 			}
 
 			$raw_html .= sprintf(
 				'<li><a class="%s" %s>%s %s %s</a></li>',
 				$lang_parts['class'],
-				$lang_parts['href'] ? sprintf( 'href="%s" target="_blank"', esc_url( $lang_parts['href'] ) ) : '',
+				$lang_parts['href'] ? sprintf( 'href="%s" target="_blank" rel="noopener noreferrer"', esc_url( $lang_parts['href'] ) ) : '',
 				$lang_parts['icon'],
 				$lang_parts['text'],
 				$lang_parts['flag']

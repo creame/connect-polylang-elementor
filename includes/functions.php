@@ -98,6 +98,54 @@ function cpel_is_polylang_multidomain() {
 }
 
 /**
+ * Open the Elementor editor on the main admin domain
+ *
+ * Optional setting for sites with one domain per language. When it is off, each
+ * post is edited on the domain of its own language.
+ *
+ * @since  2.7.0
+ *
+ * @return bool TRUE if the editor must stay on the main admin domain, FALSE otherwise.
+ */
+function cpel_use_main_editor_domain() {
+
+	return cpel_is_polylang_multidomain() && '1' === get_option( 'cpel_editor_main_domain' );
+
+}
+
+/**
+ * Host (and port) of the main admin domain, from the WordPress Address setting
+ *
+ * @since  2.7.0
+ *
+ * @return string Host, or empty string if unknown.
+ */
+function cpel_get_main_admin_host() {
+
+	$host = (string) wp_parse_url( get_option( 'siteurl' ), PHP_URL_HOST );
+	$port = wp_parse_url( get_option( 'siteurl' ), PHP_URL_PORT );
+
+	return $host && $port ? $host . ':' . $port : $host;
+
+}
+
+/**
+ * Move an URL to the main admin domain, keeping its path and query
+ *
+ * @since  2.7.0
+ *
+ * @param  string $url Absolute URL.
+ * @return string
+ */
+function cpel_url_to_main_admin_domain( $url ) {
+
+	$host = cpel_get_main_admin_host();
+
+	return $host ? preg_replace( '~^(https?://)[^/?#]+~i', '${1}' . $host, $url ) : $url;
+
+}
+
+/**
  * Is Elementor Editor
  *
  * @since  2.3.0
@@ -106,10 +154,12 @@ function cpel_is_polylang_multidomain() {
  */
 function cpel_is_elementor_editor() {
 
+	// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only check of the current screen, nothing is saved.
 	return is_admin()
 		&& isset( $_GET['action'], $_GET['post'] )
 		&& 'elementor' === sanitize_key( wp_unslash( $_GET['action'] ) )
 		&& absint( $_GET['post'] ) > 0;
+	// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
 }
 
@@ -122,14 +172,18 @@ function cpel_is_elementor_editor() {
  */
 function cpel_get_elementor_editor_post_id() {
 
-	if ( cpel_is_elementor_editor() ) {
+	// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Only reads the post ID to pick a language, nothing is saved. Elementor checks the nonce of its own AJAX request.
+	if ( cpel_is_elementor_editor() && isset( $_GET['post'] ) ) {
 		return absint( $_GET['post'] );
 	}
 
 	if ( wp_doing_ajax() && isset( $_REQUEST['action'], $_REQUEST['editor_post_id'] )
 		&& 'elementor_ajax' === sanitize_key( wp_unslash( $_REQUEST['action'] ) ) ) {
-		return absint( $_REQUEST['editor_post_id'] );
+		// Any logged-in user can send this request, so trust the ID only for users who can edit that post.
+		$post_id = absint( $_REQUEST['editor_post_id'] );
+		return $post_id && current_user_can( 'edit_post', $post_id ) ? $post_id : 0;
 	}
+	// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
 	return 0;
 
@@ -153,7 +207,10 @@ function cpel_get_elementor_editor_referer_post_id() {
 	$query = array();
 	wp_parse_str( (string) wp_parse_url( esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ) ), PHP_URL_QUERY ), $query );
 
-	return isset( $query['action'], $query['post'] ) && 'elementor' === $query['action'] ? absint( $query['post'] ) : 0;
+	$post_id = isset( $query['action'], $query['post'] ) && 'elementor' === $query['action'] ? absint( $query['post'] ) : 0;
+
+	// Anyone can send any Referer, so trust it only for users who can edit that post in Elementor.
+	return $post_id && current_user_can( 'edit_post', $post_id ) ? $post_id : 0;
 
 }
 

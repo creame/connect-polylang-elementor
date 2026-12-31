@@ -23,6 +23,7 @@ class Manager {
 
 		add_action( $hook, array( $this, 'register_widget' ) );
 		add_action( 'elementor/frontend/after_enqueue_styles', array( $this, 'register_styles' ) );
+		add_action( 'elementor/frontend/after_register_scripts', array( $this, 'register_scripts' ) );
 
 	}
 
@@ -56,6 +57,21 @@ class Manager {
 
 		wp_register_style( 'cpel-language-switcher', plugins_url( $script, CPEL_FILE ), '', CPEL_PLUGIN_VERSION );
 
+	}
+
+	/**
+	 * Register the widget dropdown script.
+	 *
+	 * Loaded in the footer, only on pages that use the widget (see the widget's get_script_depends()).
+	 *
+	 * @since 2.7.0
+	 *
+	 * @return void
+	 */
+	public function register_scripts() {
+		$script = '/assets/js/language-switcher.' . ( defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ? 'js' : 'min.js' );
+
+		wp_register_script( 'cpel-language-switcher', plugins_url( $script, CPEL_FILE ), array( 'elementor-frontend' ), CPEL_PLUGIN_VERSION, true );
 	}
 
 }

@@ -4,6 +4,7 @@ namespace ConnectPolylangElementor\Widgets;
 use Elementor\Controls_Manager;
 use Elementor\Core\Kits\Documents\Tabs\Global_Colors;
 use Elementor\Core\Kits\Documents\Tabs\Global_Typography;
+use Elementor\Group_Control_Border;
 use Elementor\Group_Control_Typography;
 use Elementor\Widget_Base;
 
@@ -24,6 +25,145 @@ defined( 'ABSPATH' ) || exit;
  * @since 1.0.0
  */
 class PolylangLanguageSwitcher extends Widget_Base {
+
+	/**
+	 * Responsive devices for the legacy padding migration, each listed after the
+	 * device it inherits from. Widescreen inherits from desktop.
+	 *
+	 * @var string[]
+	 */
+	const LEGACY_PADDING_DEVICES = array( 'desktop', 'widescreen', 'laptop', 'tablet_extra', 'tablet', 'mobile_extra', 'mobile' );
+
+	/**
+	 * Widget constructor.
+	 *
+	 * Elementor creates the widget for front-end rendering, CSS generation and the
+	 * editor (load and save), so legacy settings are migrated here for all of them.
+	 *
+	 * @since 2.7.0
+	 *
+	 * @param array      $data Widget data.
+	 * @param array|null $args Widget arguments.
+	 */
+	public function __construct( $data = array(), $args = null ) {
+
+		if ( isset( $data['settings'] ) && is_array( $data['settings'] ) ) {
+			$data['settings'] = self::migrate_legacy_padding( $data['settings'] );
+		}
+
+		parent::__construct( $data, $args );
+	}
+
+	/**
+	 * Move the removed "Horizontal Padding" and "Vertical Padding" slider values into the "Padding" control.
+	 *
+	 * A device without its own slider value keeps inheriting from the larger device,
+	 * as before. A side with no value on any larger device becomes 0, because the
+	 * Padding control prints no CSS while one of its sides is empty.
+	 *
+	 * @since 2.7.0
+	 *
+	 * @param array $settings Widget settings.
+	 * @return array Settings with the legacy padding keys moved into 'padding_menu_item'.
+	 */
+	private static function migrate_legacy_padding( array $settings ) {
+
+		$inherited = array();
+
+		foreach ( self::LEGACY_PADDING_DEVICES as $device ) {
+
+			$suffix         = 'desktop' === $device ? '' : '_' . $device;
+			$horizontal_key = 'padding_horizontal_menu_item' . $suffix;
+			$vertical_key   = 'padding_vertical_menu_item' . $suffix;
+			$padding_key    = 'padding_menu_item' . $suffix;
+
+			$own = array(
+				'horizontal' => self::legacy_slider_value( $settings, $horizontal_key ),
+				'vertical'   => self::legacy_slider_value( $settings, $vertical_key ),
+			);
+
+			unset( $settings[ $horizontal_key ], $settings[ $vertical_key ] );
+
+			// Widescreen inherits from desktop, every other device from the previous one.
+			$parent  = 'widescreen' === $device ? ( $inherited['desktop'] ?? array() ) : ( $inherited['previous'] ?? array() );
+			$current = array_merge( $parent, array_filter( $own ) );
+
+			if ( 'widescreen' !== $device ) {
+				$inherited['previous'] = $current;
+			}
+			if ( 'desktop' === $device ) {
+				$inherited['desktop'] = $current;
+			}
+
+			// Nothing of its own on this device, or the new Padding control is already used.
+			if ( ! array_filter( $own ) || self::has_padding_value( $settings[ $padding_key ] ?? null ) ) {
+				continue;
+			}
+
+			$zero       = array(
+				'size' => '0',
+				'unit' => 'px',
+			);
+			$horizontal = $current['horizontal'] ?? $zero;
+			$vertical   = $current['vertical'] ?? $zero;
+
+			// Both sliders only offer px, so the two units are the same.
+			$settings[ $padding_key ] = array(
+				'unit'     => $horizontal['unit'],
+				'top'      => $vertical['size'],
+				'right'    => $horizontal['size'],
+				'bottom'   => $vertical['size'],
+				'left'     => $horizontal['size'],
+				'isLinked' => $horizontal['size'] === $vertical['size'],
+			);
+		}
+
+		return $settings;
+	}
+
+	/**
+	 * Read a legacy padding slider value.
+	 *
+	 * @since 2.7.0
+	 *
+	 * @param array  $settings Widget settings.
+	 * @param string $key      Slider setting key.
+	 * @return array|null Size (as string) and unit, or null when the slider is empty.
+	 */
+	private static function legacy_slider_value( array $settings, $key ) {
+
+		if ( ! isset( $settings[ $key ]['size'] ) || ! is_numeric( $settings[ $key ]['size'] ) ) {
+			return null;
+		}
+
+		return array(
+			'size' => (string) $settings[ $key ]['size'],
+			'unit' => ! empty( $settings[ $key ]['unit'] ) ? (string) $settings[ $key ]['unit'] : 'px',
+		);
+	}
+
+	/**
+	 * Whether a Padding (dimensions) setting has any side set.
+	 *
+	 * @since 2.7.0
+	 *
+	 * @param mixed $value Dimensions setting.
+	 * @return bool
+	 */
+	private static function has_padding_value( $value ) {
+
+		if ( ! is_array( $value ) ) {
+			return false;
+		}
+
+		foreach ( array( 'top', 'right', 'bottom', 'left' ) as $side ) {
+			if ( isset( $value[ $side ] ) && '' !== (string) $value[ $side ] ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
 
 	/**
 	 * Retrieve the widget name.
@@ -143,7 +283,7 @@ class PolylangLanguageSwitcher extends Widget_Base {
 	 */
 	public function get_script_depends() {
 
-		return array();
+		return array( 'cpel-language-switcher' );
 
 	}
 
@@ -325,6 +465,18 @@ class PolylangLanguageSwitcher extends Widget_Base {
 			)
 		);
 
+		$this->add_control(
+			'bg_menu_item',
+			array(
+				'label'     => __( 'Background Color', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
+				'type'      => Controls_Manager::COLOR,
+				'selectors' => array(
+					'{{WRAPPER}} .cpel-switcher__lang a' => 'background-color: {{VALUE}};',
+				),
+				'condition' => array( 'layout!' => 'dropdown' ),
+			)
+		);
+
 		$this->end_controls_tab();
 
 		$this->start_controls_tab(
@@ -366,6 +518,18 @@ class PolylangLanguageSwitcher extends Widget_Base {
 			)
 		);
 
+		$this->add_control(
+			'bg_menu_item_hover',
+			array(
+				'label'     => __( 'Background Color', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
+				'type'      => Controls_Manager::COLOR,
+				'selectors' => array(
+					'{{WRAPPER}} .cpel-switcher__lang a:hover, {{WRAPPER}} .cpel-switcher__lang a:focus' => 'background-color: {{VALUE}};',
+				),
+				'condition' => array( 'layout!' => 'dropdown' ),
+			)
+		);
+
 		$this->end_controls_tab();
 
 		$this->start_controls_tab(
@@ -403,35 +567,6 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		$this->end_controls_tabs();
 
 		$this->add_responsive_control(
-			'padding_horizontal_menu_item',
-			array(
-				'label'     => __( 'Horizontal Padding', 'connect-polylang-elementor' ),
-				'type'      => Controls_Manager::SLIDER,
-				'range'     => array(
-					'px' => array( 'max' => 50 ),
-				),
-				'separator' => 'before',
-				'selectors' => array(
-					'{{WRAPPER}} .cpel-switcher__lang a' => 'padding-left: {{SIZE}}{{UNIT}}; padding-right: {{SIZE}}{{UNIT}}',
-				),
-			)
-		);
-
-		$this->add_responsive_control(
-			'padding_vertical_menu_item',
-			array(
-				'label'     => __( 'Vertical Padding', 'connect-polylang-elementor' ),
-				'type'      => Controls_Manager::SLIDER,
-				'range'     => array(
-					'px' => array( 'max' => 50 ),
-				),
-				'selectors' => array(
-					'{{WRAPPER}} .cpel-switcher__lang a' => 'padding-top: {{SIZE}}{{UNIT}}; padding-bottom: {{SIZE}}{{UNIT}}',
-				),
-			)
-		);
-
-		$this->add_responsive_control(
 			'menu_space_between',
 			array(
 				'label'     => __( 'Space Between', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
@@ -440,10 +575,86 @@ class PolylangLanguageSwitcher extends Widget_Base {
 					'px' => array( 'max' => 100 ),
 				),
 				'default'   => array( 'size' => 15 ),
+				'separator' => 'before',
 				'selectors' => array(
 					'{{WRAPPER}} .cpel-switcher__nav' => '--cpel-switcher-space: {{SIZE}}{{UNIT}};',
 				),
 				'condition' => array( 'layout!' => 'dropdown' ),
+			)
+		);
+
+		// Replaces the old Horizontal and Vertical Padding sliders; see migrate_legacy_padding().
+		$this->add_responsive_control(
+			'padding_menu_item',
+			array(
+				'label'      => __( 'Padding', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
+				'type'       => Controls_Manager::DIMENSIONS,
+				'size_units' => array( 'px', 'em', 'rem', '%' ),
+				'separator'  => 'before',
+				'selectors'  => array(
+					'{{WRAPPER}} .cpel-switcher__lang a' => 'padding: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
+				),
+			)
+		);
+
+		$this->add_responsive_control(
+			'margin_menu_item',
+			array(
+				'label'      => __( 'Margin', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
+				'type'       => Controls_Manager::DIMENSIONS,
+				'size_units' => array( 'px', 'em', 'rem', '%' ),
+				'selectors'  => array(
+					'{{WRAPPER}}.cpel-switcher--layout-dropdown .cpel-switcher__nav, {{WRAPPER}}.cpel-switcher--layout-horizontal .cpel-switcher__lang a, {{WRAPPER}}.cpel-switcher--layout-vertical .cpel-switcher__lang a' => 'margin: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
+				),
+			)
+		);
+
+		$this->add_group_control(
+			Group_Control_Border::get_type(),
+			array(
+				'name'      => 'border_menu_item',
+				'selector'  => '{{WRAPPER}}.cpel-switcher--layout-dropdown .cpel-switcher__toggle a, {{WRAPPER}}.cpel-switcher--layout-horizontal .cpel-switcher__lang a, {{WRAPPER}}.cpel-switcher--layout-vertical .cpel-switcher__lang a',
+				'separator' => 'before',
+			)
+		);
+
+		$this->add_responsive_control(
+			'border_radius_menu_item',
+			array(
+				'label'      => __( 'Border Radius', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
+				'type'       => Controls_Manager::DIMENSIONS,
+				'size_units' => array( 'px', 'em', 'rem', '%' ),
+				'selectors'  => array(
+					'{{WRAPPER}}.cpel-switcher--layout-dropdown .cpel-switcher__toggle a, {{WRAPPER}}.cpel-switcher--layout-dropdown .cpel-switcher__list, {{WRAPPER}}.cpel-switcher--layout-horizontal .cpel-switcher__lang a, {{WRAPPER}}.cpel-switcher--layout-vertical .cpel-switcher__lang a' => 'border-radius: {{TOP}}{{UNIT}} {{RIGHT}}{{UNIT}} {{BOTTOM}}{{UNIT}} {{LEFT}}{{UNIT}};',
+				),
+			)
+		);
+
+		$this->add_responsive_control(
+			'separator_width_menu_item',
+			array(
+				'label'     => __( 'Separator Width', 'connect-polylang-elementor' ),
+				'type'      => Controls_Manager::SLIDER,
+				'range'     => array(
+					'px' => array( 'max' => 10 ),
+				),
+				'separator' => 'before',
+				'selectors' => array(
+					'{{WRAPPER}} .cpel-switcher__nav' => '--cpel-switcher-sep: {{SIZE}}{{UNIT}};',
+					'{{WRAPPER}}.cpel-switcher--layout-dropdown .cpel-switcher__list > .cpel-switcher__lang:not(:last-child), {{WRAPPER}}.cpel-switcher--layout-vertical .cpel-switcher__list > .cpel-switcher__lang:not(:last-child)' => 'border-bottom: {{SIZE}}{{UNIT}} solid var(--cpel-switcher-sep-color, currentColor);',
+					'{{WRAPPER}}.cpel-switcher--layout-horizontal .cpel-switcher__list > .cpel-switcher__lang:not(:last-child)' => 'border-inline-end: {{SIZE}}{{UNIT}} solid var(--cpel-switcher-sep-color, currentColor);',
+				),
+			)
+		);
+
+		$this->add_control(
+			'separator_color_menu_item',
+			array(
+				'label'     => __( 'Separator Color', 'connect-polylang-elementor' ),
+				'type'      => Controls_Manager::COLOR,
+				'selectors' => array(
+					'{{WRAPPER}} .cpel-switcher__nav' => '--cpel-switcher-sep-color: {{VALUE}};',
+				),
 			)
 		);
 
@@ -497,6 +708,19 @@ class PolylangLanguageSwitcher extends Widget_Base {
 		);
 
 		$this->add_control(
+			'dropdown_equal_width',
+			array(
+				'label'        => __( 'Equal Width', 'connect-polylang-elementor' ),
+				'description'  => __( 'The toggle and the list take the width of the longest language.', 'connect-polylang-elementor' ),
+				'type'         => Controls_Manager::SWITCHER,
+				'return_value' => 'yes',
+				'default'      => '',
+				'prefix_class' => 'cpel-switcher--equal-width-',
+				'render_type'  => 'template',
+			)
+		);
+
+		$this->add_control(
 			'dropdown_icon',
 			array(
 				'label'                  => __( 'Icon', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
@@ -533,6 +757,72 @@ class PolylangLanguageSwitcher extends Widget_Base {
 				'condition' => array(
 					'dropdown_icon[value]!' => '',
 				),
+			)
+		);
+
+		$this->add_responsive_control(
+			'dropdown_icon_size',
+			array(
+				'label'     => __( 'Icon Size', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
+				'type'      => Controls_Manager::SLIDER,
+				'range'     => array(
+					'px' => array(
+						'min' => 4,
+						'max' => 50,
+					),
+				),
+				'selectors' => array(
+					'{{WRAPPER}} .cpel-switcher__icon' => 'box-sizing: content-box; width: {{SIZE}}{{UNIT}}; height: {{SIZE}}{{UNIT}};',
+				),
+				'condition' => array(
+					'dropdown_icon[value]!' => '',
+				),
+			)
+		);
+
+		$this->add_control(
+			'dropdown_icon_color',
+			array(
+				'label'     => __( 'Icon Color', 'elementor' ), // phpcs:ignore WordPress.WP.I18n
+				'type'      => Controls_Manager::COLOR,
+				'selectors' => array( '{{WRAPPER}} .cpel-switcher__icon' => 'color: {{VALUE}};' ),
+				'condition' => array(
+					'dropdown_icon[value]!' => '',
+				),
+			)
+		);
+
+		$this->add_responsive_control(
+			'dropdown_gap',
+			array(
+				'label'     => __( 'Dropdown Spacing', 'connect-polylang-elementor' ),
+				'type'      => Controls_Manager::SLIDER,
+				'range'     => array(
+					'px' => array( 'max' => 50 ),
+				),
+				'separator' => 'before',
+				'selectors' => array( '{{WRAPPER}} .cpel-switcher__nav' => '--cpel-switcher-gap: {{SIZE}}{{UNIT}};' ),
+			)
+		);
+
+		$this->add_responsive_control(
+			'dropdown_list_border_width',
+			array(
+				'label'     => __( 'List Border Width', 'connect-polylang-elementor' ),
+				'type'      => Controls_Manager::SLIDER,
+				'range'     => array(
+					'px' => array( 'max' => 10 ),
+				),
+				'selectors' => array( '{{WRAPPER}} .cpel-switcher__nav' => '--cpel-switcher-list-border: {{SIZE}}{{UNIT}};' ),
+			)
+		);
+
+		$this->add_control(
+			'dropdown_list_border_color',
+			array(
+				'label'     => __( 'List Border Color', 'connect-polylang-elementor' ),
+				'type'      => Controls_Manager::COLOR,
+				'selectors' => array( '{{WRAPPER}} .cpel-switcher__nav' => '--cpel-switcher-list-border-color: {{VALUE}};' ),
 			)
 		);
 
@@ -759,30 +1049,29 @@ private function get_svg_icon( $icon_name ) {
 		// Get the widget settings.
 		$settings = $this->get_active_settings();
 
-		// Add render attributes for Elementor.
+		// Add render attributes for Elementor. get_render_attribute_string() escapes the values.
 		$this->add_render_attribute(
 			array(
-				'nav'  => array(
-					'class' => 'cpel-switcher__nav',
-					'aria-label' => esc_attr( $settings['switcher_name'] ?? '' ),
-				),
-				'icon' => array(
-					'class'       => array(
-						'cpel-switcher__icon',
-						empty( $settings['dropdown_icon']['value'] ) ? '' : $settings['dropdown_icon']['value'],
-					),
-					'aria-hidden' => 'true',
+				'nav' => array(
+					'class'      => 'cpel-switcher__nav',
+					'aria-label' => $settings['switcher_name'] ?? '',
 				),
 			)
 		);
 
 		// Get the available languages for switcher.
 		$languages = pll_the_languages( array( 'raw' => 1 ) );
+
+		// Older Polylang versions return an empty string when the links are not ready yet.
+		if ( ! is_array( $languages ) || ! $languages ) {
+			return;
+		}
+
 		$lang_curr = strtolower( pll_current_language() );
 
 		// Max number of items in language dropdown
 		if ( 'dropdown' === $settings['layout'] ) {
-			$this->add_render_attribute( '_wrapper', 'style', '--langs:' . ( absint( count( $languages ) - 1 ) ) );
+			$this->add_render_attribute( '_wrapper', 'style', '--langs:' . max( 0, count( $languages ) - 1 ) );
 		}
 
 		if ( ! empty( $languages ) ) {
@@ -880,13 +1169,17 @@ private function get_svg_icon( $icon_name ) {
 				$lang_link = str_replace( '</a>', $icon_svg . '</a>', $lang_link );
 }
 
-				$output .= '<div class="cpel-switcher__toggle cpel-switcher__lang" onclick="this.classList.toggle(\'cpel-switcher__toggle--on\')">' . $lang_link . '</div>';
+				// Opened and closed by assets/js/language-switcher.js.
+				$output .= '<div class="cpel-switcher__toggle cpel-switcher__lang">' . $lang_link . '</div>';
 			}
 
 			// Languages list.
 			if ( count( $lang_links ) ) {
 
-				$output .= '<ul class="cpel-switcher__list">';
+				// The dropdown toggle points to the list with aria-controls.
+				$list_id = 'dropdown' === $settings['layout'] ? ' id="' . esc_attr( wp_unique_id( 'cpel-switcher-list-' ) ) . '"' : '';
+
+				$output .= '<ul class="cpel-switcher__list"' . $list_id . '>';
 
 				foreach ( $lang_links as $lang_code => $lang_link ) {
 					$output .= '<li class="cpel-switcher__lang' . ( $lang_code === $lang_curr ? ' cpel-switcher__lang--active' : '' ) . '">' . $lang_link . '</li>';

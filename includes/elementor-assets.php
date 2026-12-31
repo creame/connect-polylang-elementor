@@ -27,6 +27,15 @@ class ElementorAssets {
 			return;
 		}
 
+		if ( cpel_use_main_editor_domain() ) {
+			// Before WordPress asks to log in on the language domain.
+			add_action( 'init', array( $this, 'editor_main_domain_redirect' ), 1 );
+			// The editor can only work with a preview on its own domain.
+			add_filter( 'elementor/document/urls/preview', 'cpel_url_to_main_admin_domain' );
+			add_action( 'template_redirect', array( $this, 'keep_preview_on_main_domain' ), 1 );
+			return;
+		}
+
 		add_action( 'init', array( $this, 'init' ) );
 		add_action( 'admin_init', array( $this, 'editor_domain_redirect' ) );
 
@@ -49,7 +58,7 @@ class ElementorAssets {
 			return;
 		}
 
-		$preview_val = isset( $_GET['elementor_preview'] ) ? sanitize_key( wp_unslash( $_GET['elementor_preview'] ) ) : '';
+		$preview_val = isset( $_GET['elementor_preview'] ) ? sanitize_key( wp_unslash( $_GET['elementor_preview'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only check of the preview screen, nothing is saved.
 		$is_preview  = $preview_val !== '';
 
 		if ( ! cpel_is_elementor_editor() && ! $is_preview ) {
@@ -179,13 +188,72 @@ class ElementorAssets {
 			return;
 		}
 
-		$current_url = add_query_arg( wp_unslash( $_SERVER['QUERY_STRING'] ), '', admin_url( 'post.php' ) );
-		$server_host = wp_parse_url( '//' . sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ), PHP_URL_HOST );
-		$post_host   = wp_parse_url( pll_get_post_language( absint( $_GET['post'] ), 'home_url' ), PHP_URL_HOST );
+		if ( ! isset( $_SERVER['HTTP_HOST'] ) ) {
+			return;
+		}
 
-		if ( null !== $post_host && $server_host !== $post_host ) {
+		$query_string = isset( $_SERVER['QUERY_STRING'] ) ? wp_unslash( $_SERVER['QUERY_STRING'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized as part of the URL by esc_url_raw() below.
+		$current_url  = esc_url_raw( admin_url( 'post.php?' . $query_string ) );
+		$server_host  = wp_parse_url( '//' . sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ), PHP_URL_HOST );
+		$post_host    = wp_parse_url( pll_get_post_language( cpel_get_elementor_editor_post_id(), 'home_url' ), PHP_URL_HOST );
+
+		if ( null !== $post_host && $server_host && $server_host !== $post_host ) {
 			wp_safe_redirect( str_replace( $server_host, $post_host, $current_url ) );
 			exit;
+		}
+
+	}
+
+	/**
+	 * Redirect Elementor editor to the main admin domain
+	 *
+	 * @since 2.7.0
+	 * @return void
+	 */
+	public function editor_main_domain_redirect() {
+
+		if ( ! cpel_is_elementor_editor() || ! isset( $_SERVER['HTTP_HOST'] ) ) {
+			return;
+		}
+
+		$main_host   = wp_parse_url( '//' . cpel_get_main_admin_host(), PHP_URL_HOST );
+		$server_host = wp_parse_url( '//' . sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ), PHP_URL_HOST );
+
+		if ( ! $main_host || ! $server_host || strtolower( $main_host ) === strtolower( $server_host ) ) {
+			return;
+		}
+
+		$query_string = isset( $_SERVER['QUERY_STRING'] ) ? wp_unslash( $_SERVER['QUERY_STRING'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized as part of the URL by esc_url_raw() below.
+		$url          = esc_url_raw( cpel_url_to_main_admin_domain( admin_url( 'post.php?' . $query_string ) ) );
+
+		add_filter(
+			'allowed_redirect_hosts',
+			function ( $hosts ) use ( $main_host ) {
+				$hosts[] = $main_host;
+				return $hosts;
+			}
+		);
+
+		wp_safe_redirect( $url );
+		exit;
+
+	}
+
+	/**
+	 * Skip Polylang's canonical check in the editor preview
+	 *
+	 * It would redirect the preview to the language domain, and it also sets the
+	 * current language from the domain instead of the edited post.
+	 *
+	 * @since 2.7.0
+	 * @return void
+	 */
+	public function keep_preview_on_main_domain() {
+
+		$post_id = isset( $_GET['elementor-preview'] ) ? absint( $_GET['elementor-preview'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only check of the preview screen, nothing is saved.
+
+		if ( $post_id && current_user_can( 'edit_post', $post_id ) && isset( PLL()->canonical ) ) {
+			remove_action( 'template_redirect', array( PLL()->canonical, 'check_canonical_url' ), 4 );
 		}
 
 	}

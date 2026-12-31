@@ -122,7 +122,12 @@ class CPEL_Floating_Lang_Switcher_Settings
         'installNonce'  => wp_create_nonce('cpel_install_autopoly'),
         'ajaxUrl'       => admin_url('admin-ajax.php'),
         'pluginUrl'     => plugins_url('/', CPEL_FILE),
-        'autoPolyStatus' => $autopoly_status
+        'autoPolyStatus' => $autopoly_status,
+        // Empty when AutoPoly Pro is installed, so the Get Pro button is hidden.
+        'autoPolyProUrl' => CPEL_Helpers::get_autopoly_pro_url('floating_switcher'),
+        'sideBySideMaxLanguages' => CPEL_Helpers::FLOATER_SIDE_BY_SIDE_MAX_LANGUAGES,
+        // Only users with edit_css can change the custom CSS (also enforced on save).
+        'canEditCss'    => current_user_can('edit_css'),
         ];
     }
 
@@ -193,12 +198,14 @@ class CPEL_Floating_Lang_Switcher_Settings
         $saved    = get_option('cpel_floating_switcher_config', null);
         $defaults = $this->get_default_config();
         
+        // Nothing saved yet: use the defaults. Only ajax_save_settings() writes the option.
         if (! is_array($saved) || empty($saved) ) {
-            update_option('cpel_floating_switcher_config', $defaults);
             return $defaults;
         }
         
-        return $this->deep_merge_defaults($saved, $defaults);
+        $config = $this->deep_merge_defaults($saved, $defaults);
+
+        return $config;
     }
     
     /**
@@ -206,60 +213,15 @@ class CPEL_Floating_Lang_Switcher_Settings
      */
     public function get_default_config()
     {
-        $layout_defaults = [
-            'desktop' => [
-                'position'         => 'bottom-right',
-                'width'            => 'default',
-                'customWidth'      => 216,
-                'padding'          => 'default',
-                'customPadding'    => 0,
-                'flagIconPosition' => 'before',
-                'languageNames'    => 'full',
-            ],
-            'mobile'  => [
-                'position'         => 'bottom-right',
-                'width'            => 'default',
-                'customWidth'      => 216,
-                'padding'          => 'default',
-                'customPadding'    => 0,
-                'flagIconPosition' => 'before',
-                'languageNames'    => 'full',
-            ],
-        ];
-        
-        return [
-            'enabled'           => false,
-            'type'              => 'dropdown',
-            'bgColor'           => '#ffffff',
-            'bgHoverColor'      => '#0000000d',
-            'textColor'         => '#143852',
-            'textHoverColor'    => '#1d2327',
-            'borderColor'       => '#1438521a',
-            'borderWidth'       => 1,
-            'borderRadius'      => [ 8, 8, 0, 0 ],
-            'size'              => 'normal',
-            'flagShape'         => 'rect',
-            'flagRadius'        => 2,
-            'enableCustomCss'   => true,
-            'customCss'         => '',
-            'layoutCustomizer'  => $layout_defaults,
-            'enableTransitions' => true,
-        ];
+        return CPEL_Helpers::get_floater_defaults();
     }
-    
+
     /**
      * Deep Merge with Defaults
      */
     private function deep_merge_defaults( $saved, $defaults )
     {
-        foreach ( $defaults as $key => $default_value ) {
-            if (! array_key_exists($key, $saved) ) {
-                $saved[ $key ] = $default_value;
-            } elseif (is_array($default_value) && is_array($saved[ $key ]) ) {
-                $saved[ $key ] = $this->deep_merge_defaults($saved[ $key ], $default_value);
-            }
-        }
-        return $saved;
+        return CPEL_Helpers::merge_floater_defaults($saved, $defaults);
     }
     
     /**
@@ -267,17 +229,20 @@ class CPEL_Floating_Lang_Switcher_Settings
      */
     public function ajax_save_settings()
     {
+        // Verify the request first, then the user's capability.
+        if (! check_ajax_referer('cpel_floating_switcher_save', 'nonce', false) ) {
+            wp_send_json_error(__('Invalid nonce.', 'connect-polylang-elementor'), 403);
+        }
+
         if (! current_user_can('manage_options') ) {
             wp_send_json_error(__('Permission denied.', 'connect-polylang-elementor'), 403);
         }
         
-        $nonce = isset($_POST['nonce']) ? sanitize_text_field(wp_unslash($_POST['nonce'])) : '';
-        if (! wp_verify_nonce($nonce, 'cpel_floating_switcher_save') ) {
-            wp_send_json_error(__('Invalid nonce.', 'connect-polylang-elementor'), 403);
-        }
-        
-        $config_raw = isset($_POST['config']) ? sanitize_text_field(wp_unslash($_POST['config'])) : '{}';
-        $config     = json_decode($config_raw, true);
+        // Decode first, then sanitize every field in sanitize_config(). Running
+        // sanitize_text_field() on the raw JSON changed values such as custom CSS.
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- JSON is decoded here and each supported field is sanitized by sanitize_config().
+        $config_raw = isset($_POST['config']) ? wp_unslash($_POST['config']) : '{}';
+        $config     = is_string($config_raw) ? json_decode($config_raw, true) : null;
         
         if (! is_array($config) ) {
             wp_send_json_error(__('Invalid data.', 'connect-polylang-elementor'), 400);
@@ -295,70 +260,107 @@ class CPEL_Floating_Lang_Switcher_Settings
      */
     public function ajax_install_autopoly()
     {
+        // Verify the request first, then the user's capability.
+        if (! check_ajax_referer('cpel_install_autopoly', 'nonce', false) ) {
+            wp_send_json_error(
+                [
+                'message' => __('Invalid security token.', 'connect-polylang-elementor')
+                 ]
+            );
+        }
+
         if (! current_user_can('install_plugins') ) {
             wp_send_json_error(
                 [
                 'message' => __('Sorry, you are not allowed to install plugins on this site.', 'connect-polylang-elementor')
-                 ] 
+                 ]
             );
         }
-        
-        $nonce = isset($_POST['nonce']) ? sanitize_text_field(wp_unslash($_POST['nonce'])) : '';
-        if (! wp_verify_nonce($nonce, 'cpel_install_autopoly') ) {
-            wp_send_json_error(
-                [
-                'message' => __('Invalid security token.', 'connect-polylang-elementor')
-                 ] 
-            );
-        }
-        
-        $plugin_slug = 'automatic-translations-for-polylang';
         
         include_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
         include_once ABSPATH . 'wp-admin/includes/plugin-install.php';
         include_once ABSPATH . 'wp-admin/includes/plugin.php';
-        
-        $api = plugins_api(
-            'plugin_information', [
-            'slug'   => $plugin_slug,
-            'fields' => [ 'sections' => false ],
-             ] 
-        );
-        
-        if (is_wp_error($api) ) {
-            wp_send_json_error([ 'message' => $api->get_error_message() ]);
-        }
-        
-        $install_status = install_plugin_install_status($api);
-        
-        if ($install_status['status'] === 'install' ) {
-            ob_start();
-            $skin     = new \WP_Ajax_Upgrader_Skin();
-            $upgrader = new \Plugin_Upgrader($skin);
-            $result   = $upgrader->install($api->download_link);
-            ob_end_clean();
-            
-            if (is_wp_error($result) ) {
-                wp_send_json_error([ 'message' => $result->get_error_message() ]);
+
+        // The server decides which plugin to use: Pro when the user has uploaded it, otherwise the free one.
+        $is_pro      = CPEL_Helpers::is_autopoly_pro_installed();
+        $plugin_file = CPEL_Helpers::get_autopoly_pro_file();
+
+        // Only the free plugin can be installed from WordPress.org.
+        if (! $is_pro ) {
+            $api = plugins_api(
+                'plugin_information', [
+                'slug'   => 'automatic-translations-for-polylang',
+                'fields' => [ 'sections' => false ],
+                 ] 
+            );
+
+            if (is_wp_error($api) ) {
+                wp_send_json_error([ 'message' => $api->get_error_message() ]);
             }
-            
+
             $install_status = install_plugin_install_status($api);
+
+            if ($install_status['status'] === 'install' ) {
+                ob_start();
+                $skin     = new \WP_Ajax_Upgrader_Skin();
+                $upgrader = new \Plugin_Upgrader($skin);
+                $result   = $upgrader->install($api->download_link);
+                ob_end_clean();
+
+                if (is_wp_error($result) ) {
+                    wp_send_json_error([ 'message' => $result->get_error_message() ]);
+                }
+
+                // The skin collects errors such as a failed download or unpacking.
+                if ($skin->get_errors()->has_errors() ) {
+                    wp_send_json_error([ 'message' => $skin->get_error_messages() ]);
+                }
+
+                // false or null: for example the server asked for FTP credentials, so nothing was installed.
+                if (true !== $result ) {
+                    wp_send_json_error([ 'message' => __('AutoPoly could not be installed automatically. Please install it from the Plugins screen.', 'connect-polylang-elementor') ]);
+                }
+
+                $install_status = install_plugin_install_status($api);
+            }
+
+            if (empty($install_status['file']) ) {
+                wp_send_json_error([ 'message' => __('AutoPoly plugin file was not found. Please install it from the Plugins screen.', 'connect-polylang-elementor') ]);
+            }
+
+            $plugin_file = $install_status['file'];
         }
-        
-        if (current_user_can('activate_plugin', $install_status['file']) && is_plugin_inactive($install_status['file']) ) {
-            $activation_result = activate_plugin($install_status['file'], '', false, true);
-            
+
+        if (is_plugin_inactive($plugin_file) ) {
+            if (! current_user_can('activate_plugin', $plugin_file) ) {
+                wp_send_json_error([ 'message' => __('AutoPoly is installed, but you are not allowed to activate plugins.', 'connect-polylang-elementor') ]);
+            }
+
+            // Silent: a redirect on activated_plugin would break this JSON response.
+            $activation_result = activate_plugin($plugin_file, '', false, true);
+
             if (is_wp_error($activation_result) ) {
                 wp_send_json_error([ 'message' => $activation_result->get_error_message() ]);
             }
         }
-        
-        update_option('cpel_autopoly_installed', 'cpel');
-        
+
+        // Report success only when AutoPoly is really active.
+        if (! is_plugin_active($plugin_file) ) {
+            wp_send_json_error([ 'message' => __('AutoPoly could not be activated. Please activate it from the Plugins screen.', 'connect-polylang-elementor') ]);
+        }
+
+        // The free plugin reads this to know where it was installed from.
+        if (! $is_pro ) {
+            update_option('cpel_autopoly_installed', 'cpel');
+        }
+
         wp_send_json_success(
             [
-            'message' => __('AutoPoly plugin installed and activated successfully!', 'connect-polylang-elementor')
-             ] 
+            'message'     => $is_pro
+                ? __('AutoPoly Pro activated successfully!', 'connect-polylang-elementor')
+                : __('AutoPoly plugin installed and activated successfully!', 'connect-polylang-elementor'),
+            'settingsUrl' => CPEL_Helpers::get_autopoly_action_url(true),
+            ]
         );
     }
     
@@ -400,12 +402,16 @@ class CPEL_Floating_Lang_Switcher_Settings
             ? $config['flagShape']
             : 'rect';
         
-        $sanitized['customCss'] = '';
-        if (! empty($config['customCss']) ) {
-            $custom_css = preg_replace('/<script\b[^>]*>.*?<\/script>/is', '', $config['customCss']);
-            $custom_css = preg_replace('/<style\b[^>]*>.*?<\/style>/is', '', $custom_css);
-            $custom_css = wp_kses($custom_css, array());
-            $sanitized['customCss'] = sanitize_textarea_field($custom_css);
+        // Custom CSS is printed on every front-end page. Like core's Additional CSS, only users with
+        // edit_css may change it (on multisite a site admin has manage_options but not edit_css).
+        // Everyone else keeps the saved CSS and its on/off setting.
+        if (current_user_can('edit_css') ) {
+            $sanitized['customCss'] = self::sanitize_custom_css($config['customCss'] ?? '');
+        } else {
+            $saved = get_option('cpel_floating_switcher_config', []);
+            $saved = is_array($saved) ? $saved : [];
+            $sanitized['enableCustomCss'] = array_key_exists('enableCustomCss', $saved) ? ! empty($saved['enableCustomCss']) : true;
+            $sanitized['customCss']       = self::sanitize_custom_css($saved['customCss'] ?? '');
         }
         
         $sanitized['layoutCustomizer'] = [];
@@ -439,6 +445,12 @@ class CPEL_Floating_Lang_Switcher_Settings
                 $sanitized['layoutCustomizer'][ $device ]['languageNames'] = in_array($layout['languageNames'] ?? '', [ 'full', 'short', 'none' ], true)
                     ? $layout['languageNames']
                     : 'full';
+
+                // Dropdown opens on hover or click; old settings keep hover on desktop, click on mobile.
+                $default_open_on = 'mobile' === $device ? 'click' : 'hover';
+                $sanitized['layoutCustomizer'][ $device ]['openOn'] = in_array($layout['openOn'] ?? '', [ 'hover', 'click' ], true)
+                    ? $layout['openOn']
+                    : $default_open_on;
             } else {
                 $sanitized['layoutCustomizer'][ $device ] = $this->get_default_config()['layoutCustomizer'][ $device ];
             }
@@ -448,10 +460,30 @@ class CPEL_Floating_Lang_Switcher_Settings
     }
 
     /**
+     * Sanitize Custom CSS
+     *
+     * Kept for backward compatibility; the rules live in
+     * CPEL_Helpers::sanitize_custom_css() so save and output share them.
+     *
+     * @since  2.7.0
+     * @param  mixed $css Custom CSS from the settings.
+     * @return string CSS without HTML tags.
+     */
+    public static function sanitize_custom_css( $css )
+    {
+        return CPEL_Helpers::sanitize_custom_css($css);
+    }
+
+    /**
      * Sanitize Color Value
      */
     private function sanitize_color( $color )
     {
+        // Values come from decoded JSON and can be arrays or numbers.
+        if (! is_string($color) ) {
+            return '#ffffff';
+        }
+
         $color = trim($color);
         
         if (strtolower($color) === 'transparent' ) {

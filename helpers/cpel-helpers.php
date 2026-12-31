@@ -22,6 +22,47 @@ if ( ! defined( 'ABSPATH' ) ) {
 class CPEL_Helpers {
 
 	/**
+	 * Most languages the floating switcher can show side by side.
+	 * With more languages it is shown as a dropdown.
+	 *
+	 * @since 2.7.0
+	 */
+	const FLOATER_SIDE_BY_SIDE_MAX_LANGUAGES = 3;
+
+	/**
+	 * Whether the floating switcher may use the Side by Side type.
+	 *
+	 * @since 2.7.0
+	 *
+	 * @return bool True when the site has few enough languages.
+	 */
+	public static function is_floater_side_by_side_allowed() {
+		if ( ! function_exists( 'pll_languages_list' ) ) {
+			return true;
+		}
+
+		return count( pll_languages_list() ) <= self::FLOATER_SIDE_BY_SIDE_MAX_LANGUAGES;
+	}
+
+	/**
+	 * Whether the request is the Elementor editor or its preview frame.
+	 *
+	 * @since 2.7.0
+	 *
+	 * @return bool True inside the Elementor editor or preview.
+	 */
+	public static function is_elementor_preview() {
+		if ( ! class_exists( '\Elementor\Plugin' ) || ! isset( \Elementor\Plugin::$instance ) ) {
+			return false;
+		}
+
+		$elementor = \Elementor\Plugin::$instance;
+
+		return ( isset( $elementor->preview ) && $elementor->preview->is_preview_mode() )
+			|| ( isset( $elementor->editor ) && $elementor->editor->is_edit_mode() );
+	}
+
+	/**
 	 * Extract flag code from flag URL.
 	 *
 	 * @since 2.5.6
@@ -112,13 +153,63 @@ class CPEL_Helpers {
 	}
 
 	/**
-	 * Get AutoPoly plugin file path.
+	 * Main file of the free AutoPoly plugin (WordPress.org).
+	 *
+	 * @since 2.7.0
+	 */
+	const AUTOPOLY_FREE_FILE = 'automatic-translations-for-polylang/automatic-translation-for-polylang.php';
+
+	/**
+	 * Main file of AutoPoly Pro (uploaded by the user, never downloaded by this plugin).
+	 *
+	 * @since 2.7.0
+	 */
+	const AUTOPOLY_PRO_FILE = 'autopoly-ai-translation-for-polylang-pro/autopoly-ai-translation-for-polylang-pro.php';
+
+	/**
+	 * Get the main file of AutoPoly Pro.
+	 *
+	 * Pro is uploaded by the user, so an active copy can be in a renamed folder.
+	 *
+	 * @since  2.7.0
+	 * @return string Plugin file path, or an empty string when Pro is not installed.
+	 */
+	public static function get_autopoly_pro_file() {
+		if ( ! function_exists( 'get_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+
+		$plugins = get_plugins();
+
+		foreach ( array_keys( $plugins ) as $file ) {
+			if ( basename( $file ) === basename( self::AUTOPOLY_PRO_FILE ) && is_plugin_active( $file ) ) {
+				return $file;
+			}
+		}
+
+		return isset( $plugins[ self::AUTOPOLY_PRO_FILE ] ) ? self::AUTOPOLY_PRO_FILE : '';
+	}
+
+	/**
+	 * Whether AutoPoly Pro is installed (active or not).
+	 *
+	 * @since  2.7.0
+	 * @return bool
+	 */
+	public static function is_autopoly_pro_installed() {
+		return '' !== self::get_autopoly_pro_file();
+	}
+
+	/**
+	 * Get AutoPoly plugin file path: Pro when it is installed, otherwise the free plugin.
 	 *
 	 * @since 2.5.6
 	 * @return string Plugin file path.
 	 */
 	public static function get_autopoly_plugin_file() {
-		return 'automatic-translations-for-polylang/automatic-translation-for-polylang.php';
+		$pro_file = self::get_autopoly_pro_file();
+
+		return $pro_file ? $pro_file : self::AUTOPOLY_FREE_FILE;
 	}
 
     /**
@@ -138,8 +229,11 @@ class CPEL_Helpers {
 	/**
 	 * Check AutoPoly plugin status.
 	 *
+	 * 'installed' and 'active' describe Pro when it is installed, otherwise the free plugin.
+	 * 'any_active' is true when either of them is active, 'is_pro' when Pro is installed.
+	 *
 	 * @since 2.5.6
-	 * @return array Status with 'installed' and 'active' booleans.
+	 * @return array Status with 'installed', 'active', 'any_active' and 'is_pro' booleans and the 'settings_url'.
 	 */
 	public static function get_autopoly_status() {
 		if ( ! function_exists( 'get_plugins' ) ) {
@@ -150,8 +244,11 @@ class CPEL_Helpers {
 		$all_plugins = get_plugins();
 		
 		return array(
-			'installed' => isset( $all_plugins[ $plugin_file ] ),
-			'active'    => is_plugin_active( $plugin_file ),
+			'installed'    => isset( $all_plugins[ $plugin_file ] ),
+			'active'       => is_plugin_active( $plugin_file ),
+			'any_active'   => is_plugin_active( $plugin_file ) || is_plugin_active( self::AUTOPOLY_FREE_FILE ),
+			'is_pro'       => self::AUTOPOLY_FREE_FILE !== $plugin_file,
+			'settings_url' => self::get_autopoly_action_url( true ),
 		);
 	}
 
@@ -173,6 +270,26 @@ class CPEL_Helpers {
 	}
 
 	/**
+	 * Translated texts for autopoly-helper.js (passed with wp_localize_script()).
+	 *
+	 * @since  2.7.0
+	 * @return array Texts and whether AutoPoly is already installed.
+	 */
+	public static function get_autopoly_helper_strings() {
+		$status = self::get_autopoly_status();
+
+		return array(
+			'installing' => __( 'Installing...', 'connect-polylang-elementor' ),
+			'activating' => __( 'Activating...', 'connect-polylang-elementor' ),
+			'activated'  => __( 'Activated', 'connect-polylang-elementor' ),
+			'settings'   => __( 'Go to Settings', 'connect-polylang-elementor' ),
+			'failed'     => __( 'Installation failed. Please try again.', 'connect-polylang-elementor' ),
+			'network'    => __( 'Network error. Please check your connection.', 'connect-polylang-elementor' ),
+			'installed'  => (bool) $status['installed'],
+		);
+	}
+
+	/**
 	 * Get AutoPoly action URL (dashboard or install).
 	 *
 	 * @since 2.5.6
@@ -180,9 +297,27 @@ class CPEL_Helpers {
 	 * @return string URL.
 	 */
 	public static function get_autopoly_action_url( $is_active ) {
-		return $is_active 
-			? admin_url( 'admin.php?page=polylang-atfp-dashboard' )
-			: 'plugin-install.php?s=autopoly&tab=search&type=term';
+		if ( ! $is_active ) {
+			return 'plugin-install.php?s=autopoly&tab=search&type=term';
+		}
+
+		// Free and Pro have their own settings pages.
+		return admin_url( 'admin.php?page=' . ( self::is_autopoly_pro_installed() ? 'polylang-atfpp-dashboard' : 'polylang-atfp-dashboard' ) );
+	}
+
+	/**
+	 * Product page of AutoPoly Pro for the Get Pro button.
+	 *
+	 * @since  2.7.0
+	 * @param  string $context Where the button is shown, for UTM tracking.
+	 * @return string URL, or an empty string when Pro is already installed.
+	 */
+	public static function get_autopoly_pro_url( $context ) {
+		if ( self::is_autopoly_pro_installed() ) {
+			return '';
+		}
+
+		return 'https://coolplugins.net/product/autopoly-ai-translation-for-polylang/?ref=creame&utm_source=cpel_plugin&utm_medium=inside&utm_campaign=get_pro&utm_content=' . rawurlencode( $context );
 	}
 
 	/**
@@ -196,8 +331,8 @@ class CPEL_Helpers {
 		$status = self::get_autopoly_status();
 		$is_active = $status['active'];
 		$button_text = self::get_autopoly_button_text( $status );
-		$docs_url = 'https://docs.coolplugins.net/plugin/ai-translation-for-polylang/?utm_source=cpel_plugin&utm_medium=inside&utm_campaign=docs&utm_content=get_started';
 		$action_url = self::get_autopoly_action_url( $is_active );
+		$pro_url    = self::get_autopoly_pro_url( $context );
 		$plugin_url = CPEL_Helpers::get_plugin_url();
 		?>
 		<div class="cpel-promo-box">
@@ -213,12 +348,16 @@ class CPEL_Helpers {
 				<div class="cpel-promo-text-section">
 					<div class="cpel-promo-header-row">
 						<strong class="cpel-promo-title">
-							<?php echo esc_html__( 'AutoPoly - AI Translation For Polylang', 'connect-polylang-elementor' ); ?>
+							<?php
+							echo $status['is_pro']
+								? esc_html__( 'AutoPoly - AI Translation For Polylang (Pro)', 'connect-polylang-elementor' )
+								: esc_html__( 'AutoPoly - AI Translation For Polylang', 'connect-polylang-elementor' );
+							?>
 						</strong>
 					</div>
 
 					<p class="cpel-promo-subtitle">
-						<?php echo esc_html__( 'Automatically translate pages and posts built with Elementor or Gutenberg using AI in one click. Save time and effort.', 'connect-polylang-elementor' ); ?>
+						<?php echo esc_html__( 'Translate your Polylang website with AI, along with bulk translation, glossary, re-translation, and more.', 'connect-polylang-elementor' ); ?>
 					</p>
 				</div>
 			</div>
@@ -244,16 +383,153 @@ class CPEL_Helpers {
 					</a>
 				<?php endif; ?>
 
-				<a
-					href="<?php echo esc_url( $docs_url ); ?>"
-					class="button button-secondary cpel-promo-button-secondary"
-					target="_blank"
-					rel="noopener noreferrer"
-				>
-					<?php esc_html_e( 'View Docs', 'connect-polylang-elementor' ); ?>
-				</a>
+				<?php if ( $pro_url ) : ?>
+					<a
+						href="<?php echo esc_url( $pro_url ); ?>"
+						class="button cpel-promo-button cpel-promo-button-pro"
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						<?php esc_html_e( 'Get Pro', 'connect-polylang-elementor' ); ?>
+					</a>
+				<?php endif; ?>
 			</div>
 		</div>
 		<?php
+	}
+
+	/**
+	 * IDs of Elementor templates that have no Polylang language yet.
+	 *
+	 * The database finds them (language taxonomy NOT EXISTS), so the cost
+	 * does not grow with the number of templates.
+	 *
+	 * @since  2.7.0
+	 * @param  int $limit Most IDs to return.
+	 * @return int[] Template IDs.
+	 */
+	public static function get_templates_without_language( $limit = 1 ) {
+		$query = new \WP_Query(
+			array(
+				'post_type'              => 'elementor_library',
+				'post_status'            => 'any',
+				'posts_per_page'         => max( 1, absint( $limit ) ),
+				'fields'                 => 'ids',
+				'orderby'                => 'ID',
+				'order'                  => 'ASC',
+				'lang'                   => '', // Stop Polylang from limiting the query to the admin language filter.
+				'no_found_rows'          => true,
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
+				'tax_query'              => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- NOT EXISTS replaces loading every template ID.
+					array(
+						'taxonomy' => 'language',
+						'operator' => 'NOT EXISTS',
+					),
+				),
+			)
+		);
+
+		return array_map( 'absint', $query->posts );
+	}
+
+	/**
+	 * Default floating switcher settings, shared by the settings screen and the front end.
+	 *
+	 * @since  2.7.0
+	 * @return array Default configuration.
+	 */
+	public static function get_floater_defaults() {
+		$layout = array(
+			'position'         => 'bottom-right',
+			'width'            => 'default',
+			'customWidth'      => 216,
+			'padding'          => 'default',
+			'customPadding'    => 0,
+			'flagIconPosition' => 'before',
+			'languageNames'    => 'full',
+			'openOn'           => 'hover',
+		);
+
+		return array(
+			'enabled'           => false,
+			'type'              => 'dropdown',
+			'bgColor'           => '#ffffff',
+			'bgHoverColor'      => '#0000000d',
+			'textColor'         => '#143852',
+			'textHoverColor'    => '#1d2327',
+			'borderColor'       => '#1438521a',
+			'borderWidth'       => 1,
+			'borderRadius'      => array( 8, 8, 0, 0 ),
+			'size'              => 'normal',
+			'flagShape'         => 'rect',
+			'flagRadius'        => 2,
+			'enableCustomCss'   => true,
+			'customCss'         => '',
+			'layoutCustomizer'  => array(
+				'desktop' => $layout,
+				'mobile'  => array_merge( $layout, array( 'openOn' => 'click' ) ),
+			),
+			'enableTransitions' => true,
+		);
+	}
+
+	/**
+	 * Fill missing keys of saved settings from the defaults, including nested arrays.
+	 *
+	 * @since  2.7.0
+	 * @param  mixed $saved    Saved settings; anything other than an array counts as empty.
+	 * @param  array $defaults Defaults to fill in.
+	 * @return array Settings with every default key present.
+	 */
+	public static function merge_floater_defaults( $saved, $defaults ) {
+		if ( ! is_array( $saved ) ) {
+			return $defaults;
+		}
+		foreach ( $defaults as $key => $default_value ) {
+			if ( ! array_key_exists( $key, $saved ) ) {
+				$saved[ $key ] = $default_value;
+			} elseif ( is_array( $default_value ) && is_array( $saved[ $key ] ) ) {
+				$saved[ $key ] = self::merge_floater_defaults( $saved[ $key ], $default_value );
+			}
+		}
+		return $saved;
+	}
+
+	/**
+	 * Sanitize the floating switcher custom CSS.
+	 *
+	 * Used on save and again before printing, so both run the same rules.
+	 * Removes script and style tags (with the content of script blocks), so the
+	 * CSS cannot close the inline style tag, plus @import of other stylesheets and
+	 * the old expression() and javascript: tricks. Valid CSS characters such as
+	 * <, >, & and quotes are kept, so "@media (width<600px)" is not cut off.
+	 *
+	 * @since  2.7.0
+	 * @param  mixed $css Custom CSS from the settings.
+	 * @return string Safe CSS.
+	 */
+	public static function sanitize_custom_css( $css ) {
+		if ( ! is_string( $css ) || '' === $css ) {
+			return '';
+		}
+
+		$css = wp_check_invalid_utf8( $css );
+		$css = str_replace( "\0", '', $css );
+
+		// Repeat until nothing changes, so split tags such as "</sty</style>le>" are removed too.
+		do {
+			$before = $css;
+			$css    = preg_replace( '#<script\b[^>]*>.*?</script\s*>#is', '', $css );
+			$css    = preg_replace( '#</?\s*(?:style|script)\b[^>]*>?#i', '', $css );
+			$css    = preg_replace( '#@import\b[^;]*;?#i', '', $css );
+			$css    = preg_replace( '#expression\s*\(|javascript\s*:#i', '', $css );
+		} while ( null !== $css && $css !== $before );
+
+		if ( null === $css ) {
+			return '';
+		}
+
+		return trim( $css );
 	}
 }

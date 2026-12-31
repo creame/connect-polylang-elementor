@@ -47,8 +47,8 @@ class AdminExtras {
 					'<a href="%1$s" title="%2$s">%3$s</a>',
 					esc_url( admin_url( 'admin.php?page=mlang' ) ),
 					/* translators: Title attribute for Polylang settings link */
-					esc_html__( 'Polylang Languages Setup', 'connect-polylang-elementor' ),
-					esc_attr_x( 'Languages', 'Link title attribute for Polylang settings', 'connect-polylang-elementor' )
+					esc_attr__( 'Polylang Languages Setup', 'connect-polylang-elementor' ),
+					esc_html_x( 'Languages', 'Link title attribute for Polylang settings', 'connect-polylang-elementor' )
 				);
 
 			}
@@ -60,8 +60,8 @@ class AdminExtras {
 					'<a href="%1$s" title="%2$s">%3$s</a>',
 					esc_url( admin_url( 'edit.php?post_type=elementor_library' ) ),
 					/* translators: Title attribute for Elementor My Templates link */
-					esc_html__( 'Elementor My Templates', 'connect-polylang-elementor' ),
-					esc_attr_x( 'Templates', 'Link title attribute for Elementor My Templates', 'connect-polylang-elementor' )
+					esc_attr__( 'Elementor My Templates', 'connect-polylang-elementor' ),
+					esc_html_x( 'Templates', 'Link title attribute for Elementor My Templates', 'connect-polylang-elementor' )
 				);
 
 			}
@@ -91,9 +91,9 @@ class AdminExtras {
 		if ( CPEL_BASENAME === $cpel_file ) {
 
 			$cpel_links[] = sprintf(
-				'<a href="%1$s" title="%2$s" target="_blank" rel="noopener noreferrer">%3$s </a>',
+				'<strong><a href="%1$s" title="%2$s" target="_blank" rel="noopener noreferrer">%3$s </a></strong>',
 				esc_url( 'https://coolplugins.net/product/autopoly-ai-translation-for-polylang/?ref=creame&utm_source=cpel_plugin&utm_medium=inside&utm_campaign=get_pro&utm_content=plugins_list' ),
-				esc_html__( 'AI Translation For Polylang', 'connect-polylang-elementor' ),
+				esc_attr__( 'AI Translation For Polylang', 'connect-polylang-elementor' ),
 				esc_html__( 'AI Translation', 'connect-polylang-elementor' )
 			);
 

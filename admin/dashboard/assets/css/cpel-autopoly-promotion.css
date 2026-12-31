@@ -1,0 +1,271 @@
+/** AutoPoly advertising, scoped to its own controls and popup. */
+.cpel-autopoly-editor-hidden,
+.cpel-autopoly-promo-trigger[hidden] {
+	display: none !important;
+}
+.cpel-autopoly-list-button {
+	display: inline-flex !important;
+	align-items: center;
+	gap: 6px;
+	margin: 0 8px !important;
+}
+/* Elementor recolors primary buttons on its Templates screen: keep the WordPress colors on every list. */
+.wp-core-ui .button.button-primary.cpel-autopoly-list-button,
+.wp-core-ui .button.button-primary.cpel-autopoly-list-button:focus {
+	background: var(--wp-admin-theme-color, #3858e9) !important;
+	border-color: var(--wp-admin-theme-color, #3858e9) !important;
+	color: #fff !important;
+}
+.wp-core-ui .button.button-primary.cpel-autopoly-list-button:hover {
+	background: var(--wp-admin-theme-color-darker-10, #2145e6) !important;
+	border-color: var(--wp-admin-theme-color-darker-10, #2145e6) !important;
+}
+.wp-core-ui .button.button-primary.cpel-autopoly-list-button:active {
+	background: var(--wp-admin-theme-color-darker-20, #183ad6) !important;
+	border-color: var(--wp-admin-theme-color-darker-20, #183ad6) !important;
+}
+.wp-core-ui .button.cpel-autopoly-list-button .dashicons {
+	flex-shrink: 0;
+	width: 18px;
+	height: 18px;
+	font-size: 18px;
+	line-height: 1;
+	vertical-align: middle;
+}
+.cpel-autopoly-list-button .dashicons,
+.cpel-autopoly-list-button .dashicons::before {
+	color: inherit !important;
+}
+.cpel-autopoly-editor-content p {
+	margin-bottom: 0;
+	line-height: 1.6;
+}
+.cpel-autopoly-elementor-button {
+	height: 48px;
+	border: 0;
+	border-radius: 0;
+	padding: 12px 18px;
+	background: #f1b4ff;
+	color: #181818;
+	font: inherit;
+	cursor: pointer;
+	white-space: nowrap;
+	/* Shown before the app-bar utilities (notifications, search, etc.). */
+	order: -1;
+	flex-shrink: 0;
+}
+.cpel-autopoly-elementor-button:hover {
+	background: #e99dfb;
+}
+.cpel-autopoly-legacy-button {
+	position: absolute;
+	top: 45px;
+	right: 0;
+	z-index: 5;
+}
+.cpel-autopoly-dialog {
+	position: fixed;
+	inset: 0;
+	box-sizing: border-box;
+	width: min(480px, calc(100vw - 32px));
+	max-height: calc(100dvh - 40px);
+	margin: auto;
+	padding: 0;
+	overflow: auto;
+	border: 1px solid #e3e7ef;
+	border-radius: 16px;
+	background: #fff;
+	color: #111827;
+	box-shadow: 0 24px 80px #1118272e;
+	font: 13px/1.5 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+.cpel-autopoly-dialog::backdrop {
+	background: #10182b99;
+}
+.cpel-autopoly-dialog *,
+.cpel-autopoly-dialog *::before,
+.cpel-autopoly-dialog *::after {
+	box-sizing: border-box;
+}
+.cpel-autopoly-dialog .cpel-autopoly-svg {
+	display: block;
+	width: 16px;
+	height: 16px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.cpel-autopoly-dialog-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 16px 22px;
+	border-bottom: 1px solid #eef1f6;
+}
+.cpel-autopoly-brand {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+.cpel-autopoly-logo {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 28px;
+	height: 28px;
+	border-radius: 7px;
+	background: #4f46e5;
+	color: #fff;
+}
+.cpel-autopoly-brand-name {
+	color: #111827;
+	font-size: 14px;
+	font-weight: 600;
+}
+.cpel-autopoly-badge {
+	display: inline-block;
+	padding: 1px 6px;
+	border: 1px solid #c7cdfb;
+	border-radius: 6px;
+	background: #eef0ff;
+	color: #4338ca;
+	font-size: 10px;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+.cpel-autopoly-dialog .cpel-autopoly-close {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: #8a94a6;
+	font: 20px/1 sans-serif;
+	cursor: pointer;
+}
+.cpel-autopoly-dialog .cpel-autopoly-close:hover {
+	background: #f3f5f9;
+	color: #24324a;
+}
+.cpel-autopoly-dialog-body {
+	padding: 20px 22px 20px;
+}
+.cpel-autopoly-dialog h2 {
+	margin: 0 0 18px;
+	padding: 0;
+	color: #111827;
+	font: 700 19px/1.3 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+	letter-spacing: -0.01em;
+}
+.cpel-autopoly-dialog p {
+	font: inherit;
+	color: #4b5563;
+}
+.cpel-autopoly-object {
+	margin: -10px 0 16px;
+	overflow-wrap: anywhere;
+	font-weight: 600 !important;
+}
+.cpel-autopoly-object:empty {
+	display: none;
+}
+.cpel-autopoly-dialog .cpel-autopoly-benefits {
+	display: grid;
+	gap: 10px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.cpel-autopoly-benefits li {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 0;
+	color: #4b5563;
+	font-size: 13px;
+}
+.cpel-autopoly-benefit-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 26px;
+	height: 26px;
+	border-radius: 6px;
+	background: #eef0ff;
+	color: #4f46e5;
+}
+.cpel-autopoly-dialog-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	padding: 14px 22px;
+	border-top: 1px solid #eef1f6;
+	background: #f7f9fc;
+}
+.cpel-autopoly-dialog-actions a {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	min-height: 36px;
+	padding: 0 16px;
+	border: 1px solid #dfe4ee;
+	border-radius: 8px;
+	background: #fff;
+	color: #1f2937;
+	font-size: 13px;
+	font-weight: 600;
+	text-decoration: none;
+	transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.cpel-autopoly-dialog-actions a:hover {
+	border-color: #c4ccdd;
+	color: #111827;
+}
+.cpel-autopoly-dialog-actions .cpel-autopoly-primary {
+	border-color: #4f46e5;
+	background: #4f46e5;
+	color: #fff;
+}
+.cpel-autopoly-dialog-actions .cpel-autopoly-primary:hover {
+	border-color: #4338ca;
+	background: #4338ca;
+	color: #fff;
+}
+.cpel-autopoly-dialog-actions .cpel-autopoly-primary .cpel-autopoly-svg {
+	width: 14px;
+	height: 14px;
+}
+.cpel-autopoly-dialog :focus-visible,
+.cpel-autopoly-promo-trigger:focus-visible {
+	outline: 2px solid #4f46e5;
+	outline-offset: 3px;
+}
+@media (max-width: 480px) {
+	.cpel-autopoly-dialog-header,
+	.cpel-autopoly-dialog-actions {
+		padding-right: 16px;
+		padding-left: 16px;
+	}
+	.cpel-autopoly-dialog-body {
+		padding: 18px 16px;
+	}
+	.cpel-autopoly-dialog h2 {
+		font-size: 17px;
+	}
+	.cpel-autopoly-dialog-actions a {
+		flex: 1 1 auto;
+	}
+}
